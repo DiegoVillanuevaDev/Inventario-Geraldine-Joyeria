@@ -211,6 +211,7 @@ Después cambia **Site URL** en Supabase (paso 3.3) y `NEXT_PUBLIC_SITE_URL`.
 | "Esta cuenta todavía no tiene acceso" | Usuario sin perfil o desactivado: `lista` / `activar` |
 | No se ven las fotos | Se importaron en otra base: revisa la URL de Netlify |
 | No aparecen respaldos | Corre `npm run respaldo -- --env .env.produccion` y mira el error |
+| `netlify build` en tu Windows: "Cannot find module './chunks/[turbopack]_runtime.js'" | Falla solo la herramienta local de Netlify en Windows (rutas). En Linux, como en los servidores de Netlify, el build completo pasa: se probó en un contenedor `node:24` (14 dic 2026, Next.js Runtime v5.16.11). No hace falta compilar local con Netlify. |
 | La app de Netlify falla con algo propio de Next | Netlify usa su propia integración de Next (aún no es adaptador verificado para Next 16.5). Probar el último deploy anterior y avisar; la alternativa verificada es Vercel. |
 
 ## Seguridad
