@@ -62,8 +62,11 @@ El *project ref* es lo que va en la URL del panel:
 `supabase.com/dashboard/project/<ref>`. Pide la contraseña del paso 1.
 
 ```powershell
-npx supabase db push
+npx supabase db push --remote
 ```
+
+> Sin `--remote` la CLI trabaja con la base **local** (Docker). La primera
+> línea de cada comando dice a dónde va: debe decir `project gery-collection`.
 
 Muestra las 11 migraciones y pide confirmar. Esto crea tablas, funciones,
 seguridad (RLS), categorías, configuración de la tienda y los buckets de fotos
@@ -72,7 +75,7 @@ y respaldos. **No** sube `seed.sql` (son datos de prueba) y así debe ser.
 Comprobar:
 
 ```powershell
-npx supabase migration list
+npx supabase migration list --remote
 ```
 
 Las 11 deben aparecer en las dos columnas (Local y Remote).
@@ -197,7 +200,7 @@ La **prueba real en el local** (paso 8 del plan) se hace ya con esta app.
 - **Si el cambio trae una migración nueva**, súbela **antes** del push:
 
   ```powershell
-  npx supabase db push
+  npx supabase db push --remote
   ```
 
   Así la app nueva nunca llega a una base vieja.
