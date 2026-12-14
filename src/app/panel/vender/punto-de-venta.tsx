@@ -1,0 +1,476 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Camera, CheckCircle2, Gem, Minus, Plus, Receipt, Search, Trash2, X, XCircle } from "lucide-react";
+import { EscanerCamara } from "@/components/escaner-camara";
+import { normalizarCodigo } from "@/lib/codigos";
+import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
+import { formatearDolares } from "@/lib/formato";
+import { supabaseNavegador } from "@/lib/supabase/cliente";
+import { avisoEscaneo } from "@/lib/venta/aviso";
+import {
+  agregar,
+  buscar,
+  cambiarCantidad,
+  itemsParaVenta,
+  piezas,
+  totales,
+  type Carrito,
+  type ProductoVenta,
+} from "@/lib/venta/carrito";
+import { crearDetectorLector } from "@/lib/venta/lector-usb";
+import type { ResumenVenta } from "@/lib/venta/recibo";
+import { usePerfil } from "../sesion";
+import { Cobro, type DatosCobro, type ResultadoCobro } from "./cobro";
+import { useCatalogo, useMiniaturas, useTienda } from "./datos";
+
+const CLAVE_GUARDADO = "gery:pos:v1";
+
+/** Venta en curso que se mandó pero no se sabe si llegó (sin internet). */
+type Pendiente = { id: string; firma: string };
+type Guardado = { carrito: Carrito; pendiente: Pendiente | null };
+type Aviso = { ok: boolean; mensaje: string; n: number };
+
+function leerGuardado(): Guardado {
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE_GUARDADO) ?? "null") as Guardado | null;
+    if (g && Array.isArray(g.carrito)) return { carrito: g.carrito, pendiente: g.pendiente ?? null };
+  } catch {}
+  return { carrito: [], pendiente: null };
+}
+
+export function PuntoDeVenta() {
+  const perfil = usePerfil();
+  // Solo en el cliente y con sesión: aquí ya se puede leer localStorage.
+  if (!perfil) return null;
+  return <Pos />;
+}
+
+function Pos() {
+  const { productos, error, recargar, porCodigo, porId } = useCatalogo();
+  const tienda = useTienda();
+  const [inicial] = useState(leerGuardado);
+  const [carrito, setCarrito] = useState<Carrito>(inicial.carrito);
+  const pendiente = useRef<Pendiente | null>(inicial.pendiente);
+  const [consulta, setConsulta] = useState("");
+  const [camara, setCamara] = useState(false);
+  const [cobrando, setCobrando] = useState(false);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const contador = useRef(0);
+
+  const guardar = useCallback((c: Carrito) => {
+    try {
+      localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({ carrito: c, pendiente: pendiente.current }));
+    } catch {}
+  }, []);
+
+  useEffect(() => guardar(carrito), [carrito, guardar]);
+
+  // Con el catálogo recién cargado, refrescar precio y stock de lo que ya está en el carrito.
+  const carritoVigente = useMemo(
+    () => carrito.map((l) => ({ ...l, producto: porId.get(l.producto.id) ?? l.producto })),
+    [carrito, porId],
+  );
+
+  const mostrar = useCallback((ok: boolean, mensaje: string) => {
+    avisoEscaneo(ok);
+    setAviso({ ok, mensaje, n: ++contador.current });
+  }, []);
+
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso((a) => (a?.n === aviso.n ? null : a)), 2500);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
+  const agregarProducto = useCallback(
+    (p: ProductoVenta) => {
+      setCarrito((c) => agregar(c, p));
+      mostrar(true, `${p.codigo} · ${p.nombre}`);
+    },
+    [mostrar],
+  );
+
+  /** Lo que llega del escáner (cámara o USB) o del buscador. */
+  const agregarCodigo = useCallback(
+    (texto: string): { ok: boolean; mensaje: string } => {
+      const codigo = normalizarCodigo(texto);
+      if (!codigo) {
+        mostrar(false, `"${texto.slice(0, 30)}" no es un código de producto`);
+        return { ok: false, mensaje: "No es un código de producto" };
+      }
+      const p = porCodigo.get(codigo);
+      if (!p) {
+        void recargar(); // quizá se creó después de abrir esta pantalla
+        mostrar(false, `${codigo} no está registrado`);
+        return { ok: false, mensaje: `${codigo} no está registrado` };
+      }
+      agregarProducto(p);
+      return { ok: true, mensaje: `${p.codigo} · ${p.nombre}` };
+    },
+    [porCodigo, recargar, agregarProducto, mostrar],
+  );
+
+  // Lector USB/Bluetooth: escribe muy rápido y termina con Enter.
+  const ocupado = cobrando || camara;
+  useEffect(() => {
+    if (ocupado) return;
+    const detector = crearDetectorLector();
+    const alTeclear = (e: KeyboardEvent) => {
+      const destino = e.target;
+      if (destino instanceof Element && destino.closest("input, textarea, select, [contenteditable=true]")) return;
+      const leido = detector.tecla(e.key, e.timeStamp);
+      if (leido || detector.enCurso()) e.preventDefault();
+      if (leido) agregarCodigo(leido);
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [ocupado, agregarCodigo]);
+
+  const resultados = useMemo(() => (productos ? buscar(productos, consulta, 24) : []), [productos, consulta]);
+  const miniaturas = useMiniaturas([...resultados, ...carritoVigente.map((l) => l.producto)].map((p) => p.foto_principal));
+  const t = totales(carritoVigente);
+
+  function alEnter() {
+    const codigo = normalizarCodigo(consulta);
+    if (codigo && porCodigo.has(codigo)) agregarProducto(porCodigo.get(codigo)!);
+    else if (resultados.length === 1) agregarProducto(resultados[0]);
+    else if (codigo) agregarCodigo(consulta);
+    else return;
+    setConsulta("");
+  }
+
+  const cobrar = useCallback(
+    async (datos: DatosCobro): Promise<ResultadoCobro> => {
+      const supabase = supabaseNavegador();
+      const items = itemsParaVenta(carritoVigente);
+      const firma = JSON.stringify({ items, datos });
+      const falla = (e: unknown): ResultadoCobro => {
+        const sinConexion = esErrorDeRed(e);
+        if (sinConexion) reportarFalloDeRed();
+        const mensaje = sinConexion
+          ? "Sin conexión a internet."
+          : String((e as { message?: string })?.message ?? "No se pudo registrar la venta.");
+        return { ok: false, mensaje, sinConexion };
+      };
+      const terminar = (venta: ResumenVenta): ResultadoCobro => {
+        reportarExito();
+        pendiente.current = null;
+        setCarrito([]);
+        void recargar();
+        return { ok: true, venta };
+      };
+
+      let id: string | null = null;
+      const previo = pendiente.current;
+      if (previo) {
+        if (previo.firma === firma) {
+          id = previo.id; // reintento de la misma venta: la base no la duplica
+        } else {
+          // Cambió el carrito después de un intento sin respuesta: ¿se guardó aquel?
+          const { data, error } = await supabase.rpc("venta_resumen", { p_venta_id: previo.id });
+          if (error) return falla(error);
+          if (data) return terminar({ ...(data as unknown as ResumenVenta), repetida: true, advertencias: [] });
+        }
+      }
+      id ??= crypto.randomUUID();
+      pendiente.current = { id, firma };
+      guardar(carritoVigente);
+
+      const { data, error } = await supabase.rpc("registrar_venta", {
+        p_venta_id: id,
+        p_items: items,
+        p_metodo_pago: datos.metodo,
+        p_canal: datos.canal,
+        p_descuento_tipo: datos.descuento?.tipo,
+        p_descuento_valor: datos.descuento?.valor ?? 0,
+        p_nota: datos.nota.trim() || undefined,
+        p_monto_recibido: datos.montoRecibido ?? undefined,
+      });
+      if (error) {
+        if (!esErrorDeRed(error)) pendiente.current = null; // la base la rechazó: no quedó nada
+        guardar(carritoVigente);
+        return falla(error);
+      }
+      return terminar(data as unknown as ResumenVenta);
+    },
+    [carritoVigente, guardar, recargar],
+  );
+
+  function vaciar() {
+    if (carrito.length > 0 && window.confirm("¿Quitar todo del carrito?")) setCarrito([]);
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col landscape:md:flex-row">
+      {/* Buscar / escanear */}
+      <section
+        className={`flex flex-col gap-4 p-4 sm:p-6 landscape:md:flex-1 ${carrito.length === 0 || consulta.trim() ? "flex-1" : ""}`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-marca text-3xl font-semibold text-cafe">Vender</h1>
+          <Link
+            href="/panel/ventas"
+            className="flex min-h-12 items-center gap-2 rounded-xl border border-borde bg-superficie px-4 text-lg text-cafe active:bg-oro-claro"
+          >
+            <Receipt className="size-5" /> Ventas de hoy
+          </Link>
+        </div>
+
+        <div className="flex gap-3">
+          <label className="relative flex flex-1 items-center">
+            <Search className="pointer-events-none absolute left-4 size-6 text-tinta-suave" aria-hidden />
+            <input
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              value={consulta}
+              onChange={(e) => setConsulta(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), alEnter())}
+              placeholder="Código o nombre"
+              aria-label="Buscar producto por código o nombre"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              className="min-h-16 w-full rounded-2xl border border-borde bg-white pl-13 pr-12 text-xl outline-none focus:border-oro"
+            />
+            {consulta && (
+              <button
+                type="button"
+                onClick={() => setConsulta("")}
+                aria-label="Borrar búsqueda"
+                className="absolute right-2 flex size-12 items-center justify-center text-tinta-suave"
+              >
+                <X className="size-6" />
+              </button>
+            )}
+          </label>
+          <button
+            type="button"
+            onClick={() => setCamara(true)}
+            className="flex min-h-16 items-center gap-2 rounded-2xl bg-oro px-5 text-xl font-semibold text-white active:bg-oro-oscuro"
+          >
+            <Camera className="size-7" /> <span className="hidden sm:inline">Escanear</span>
+          </button>
+        </div>
+
+        {error && (
+          <p className="flex items-center justify-between gap-3 rounded-2xl bg-peligro-claro p-4 text-peligro">
+            {error}
+            <button type="button" onClick={() => void recargar()} className="min-h-12 rounded-xl bg-white px-4 font-semibold">
+              Reintentar
+            </button>
+          </p>
+        )}
+
+        {consulta.trim() ? (
+          resultados.length > 0 ? (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+              {resultados.map((p) => (
+                <li key={p.id}>
+                  <TarjetaProducto
+                    producto={p}
+                    foto={p.foto_principal ? miniaturas.get(p.foto_principal) : undefined}
+                    alTocar={() => {
+                      agregarProducto(p);
+                      setConsulta("");
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-10 text-center text-xl text-tinta-suave">
+              {productos ? `Nada coincide con "${consulta}".` : "Cargando productos…"}
+            </p>
+          )
+        ) : (
+          <button
+            type="button"
+            onClick={() => setCamara(true)}
+            className={[
+              "flex flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-borde text-center text-tinta-suave active:bg-oro-claro landscape:md:flex-1",
+              // Con productos en el carrito (tablet vertical) se achica para dejar ver el carrito.
+              carrito.length === 0 ? "flex-1 p-8" : "p-5",
+            ].join(" ")}
+          >
+            <Camera className={carrito.length === 0 ? "size-16 text-oro" : "size-10 text-oro"} strokeWidth={1.5} />
+            <span className="text-2xl font-semibold text-cafe">Escanea la etiqueta</span>
+            <span className="text-lg">o busca arriba por código o nombre. El lector USB también funciona.</span>
+          </button>
+        )}
+      </section>
+
+      {/* Carrito */}
+      <aside
+        aria-label="Venta actual"
+        className={`flex flex-col border-t border-borde bg-superficie landscape:md:w-[26rem] landscape:md:flex-none landscape:md:border-l landscape:md:border-t-0 ${
+          carrito.length > 0 && !consulta.trim() ? "flex-1" : ""
+        }`}
+      >
+        <div className="flex items-center justify-between px-4 pt-4">
+          <h2 className="text-xl font-semibold text-cafe">
+            Venta actual {carrito.length > 0 && <span className="font-normal text-tinta-suave">· {piezas(carritoVigente)} pzs</span>}
+          </h2>
+          {carrito.length > 0 && (
+            <button type="button" onClick={vaciar} className="min-h-12 px-3 text-tinta-suave">
+              Vaciar
+            </button>
+          )}
+        </div>
+
+        {carrito.length === 0 ? (
+          <p className="px-4 py-8 text-center text-lg text-tinta-suave">Aún no hay productos.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-borde overflow-y-auto px-4 landscape:md:flex-1">
+            {carritoVigente.map((l) => (
+              <LineaVenta
+                key={l.producto.id}
+                producto={l.producto}
+                cantidad={l.cantidad}
+                foto={l.producto.foto_principal ? miniaturas.get(l.producto.foto_principal) : undefined}
+                alCambiar={(n) => setCarrito((c) => cambiarCantidad(c, l.producto.id, n))}
+              />
+            ))}
+          </ul>
+        )}
+
+        <div className="sticky bottom-0 mt-auto border-t border-borde bg-superficie p-4">
+          <button
+            type="button"
+            disabled={carrito.length === 0}
+            onClick={() => setCobrando(true)}
+            className="flex min-h-20 w-full items-center justify-between rounded-2xl bg-oro px-6 text-2xl font-semibold text-white active:bg-oro-oscuro disabled:opacity-40"
+          >
+            <span>Cobrar</span>
+            <span>{formatearDolares(t.total)}</span>
+          </button>
+        </div>
+      </aside>
+
+      {aviso && !camara && (
+        <p
+          key={aviso.n}
+          aria-live="assertive"
+          className={[
+            "fixed inset-x-4 top-20 z-30 mx-auto flex max-w-xl items-center gap-3 rounded-2xl px-5 py-4 text-xl font-semibold text-white shadow-lg",
+            aviso.ok ? "bg-exito" : "bg-peligro",
+          ].join(" ")}
+        >
+          {aviso.ok ? <CheckCircle2 className="size-7 shrink-0" /> : <XCircle className="size-7 shrink-0" />}
+          <span className="truncate">{aviso.mensaje}</span>
+        </p>
+      )}
+
+      {camara && <EscanerCamara alLeer={agregarCodigo} alCerrar={() => setCamara(false)} />}
+
+      {cobrando && (
+        <Cobro
+          carrito={carritoVigente}
+          tienda={tienda}
+          cobrar={cobrar}
+          alCerrar={() => setCobrando(false)}
+          alNuevaVenta={() => setCobrando(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function Miniatura({ url, className }: { url?: string; className: string }) {
+  return url ? (
+    // eslint-disable-next-line @next/next/no-img-element -- URL firmada de Supabase, ya comprimida
+    <img src={url} alt="" loading="lazy" className={`${className} rounded-xl bg-oro-claro object-cover`} />
+  ) : (
+    <span className={`${className} flex items-center justify-center rounded-xl bg-oro-claro text-oro`}>
+      <Gem className="size-1/2" strokeWidth={1.5} />
+    </span>
+  );
+}
+
+function EtiquetaStock({ p }: { p: ProductoVenta }) {
+  const [texto, clase] =
+    p.estado === "archivado"
+      ? ["Archivado", "bg-borde text-tinta-suave"]
+      : p.disponible <= 0
+        ? ["Sin stock", "bg-alerta-claro text-alerta"]
+        : p.es_grupal
+          ? [`Stand · ${p.disponible}`, "bg-oro-claro text-cafe"]
+          : p.disponible === 1
+            ? ["Última pieza", "bg-oro-claro text-cafe"]
+            : [`Quedan ${p.disponible}`, "bg-oro-claro text-cafe"];
+  return <span className={`whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${clase}`}>{texto}</span>;
+}
+
+function TarjetaProducto({ producto: p, foto, alTocar }: { producto: ProductoVenta; foto?: string; alTocar: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={alTocar}
+      className="flex w-full items-center gap-3 rounded-2xl border border-borde bg-superficie p-3 text-left transition-transform active:scale-[0.98] active:bg-oro-claro"
+    >
+      <Miniatura url={foto} className="size-20 shrink-0" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-sm font-semibold tracking-wide text-tinta-suave">{p.codigo}</span>
+        <span className="line-clamp-2 text-lg leading-tight">{p.nombre}</span>
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-xl font-semibold text-cafe">{formatearDolares(p.precio_venta)}</span>
+          <EtiquetaStock p={p} />
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function LineaVenta({
+  producto: p,
+  cantidad,
+  foto,
+  alCambiar,
+}: {
+  producto: ProductoVenta;
+  cantidad: number;
+  foto?: string;
+  alCambiar: (n: number) => void;
+}) {
+  const falta = cantidad > p.disponible;
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <Miniatura url={foto} className="size-14 shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-lg leading-tight">{p.nombre}</span>
+        <span className="text-sm text-tinta-suave">
+          {p.codigo} · {formatearDolares(p.precio_venta)}
+          {p.es_grupal && " · stand"}
+        </span>
+        {falta && (
+          <span className="flex items-center gap-1 text-sm text-alerta">
+            <AlertTriangle className="size-4" /> Stock: {Math.max(p.disponible, 0)}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => alCambiar(cantidad - 1)}
+          aria-label={cantidad === 1 ? `Quitar ${p.codigo}` : `Una menos de ${p.codigo}`}
+          className="flex size-12 items-center justify-center rounded-xl border border-borde bg-white active:bg-oro-claro"
+        >
+          {cantidad === 1 ? <Trash2 className="size-5 text-peligro" /> : <Minus className="size-5" />}
+        </button>
+        <span className="w-8 text-center text-xl font-semibold" aria-label={`Cantidad ${cantidad}`}>
+          {cantidad}
+        </span>
+        <button
+          type="button"
+          onClick={() => alCambiar(cantidad + 1)}
+          aria-label={`Una más de ${p.codigo}`}
+          className="flex size-12 items-center justify-center rounded-xl border border-borde bg-white active:bg-oro-claro"
+        >
+          <Plus className="size-5" />
+        </button>
+      </div>
+    </li>
+  );
+}

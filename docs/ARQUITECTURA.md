@@ -166,7 +166,31 @@ Stock actual, de modo que tras registrar las ventas el stock queda igual al Exce
 Para revisar un Excel sin importar nada:
 `npm run importar:revisar -- data/inventario.xlsx [fotos.zip]`.
 
-## 6. Plan de la fase 1
+## 6. Punto de venta (`/panel/vender`)
+
+- **3 toques:** escanear → **Cobrar** → botón de pago. En efectivo, cada billete
+  sugerido (exacto, $25, $50…) cobra de una vez y muestra el cambio.
+  Descuento ($ o %), canal y nota quedan en "más opciones".
+- **Catálogo en memoria:** se cargan todos los productos al abrir (unos cientos)
+  y la búsqueda es local e instantánea (código, nombre, modelo; sin acentos).
+  Se recarga después de cada venta.
+- **Escáner:** cámara con `BarcodeDetector` (Chrome Android) y `jsQR` de
+  respaldo; lector USB/Bluetooth detectado por el ritmo de las teclas
+  (`src/lib/venta/lector-usb.ts`). Códigos mal tecleados por el lector
+  (`ARE'001`, `ARE001`) se corrigen con `normalizarCodigo`.
+- **Stand:** escanear el QR del stand suma 1 pieza a la misma línea, al mismo
+  precio (tests en `venta.test.ts` y `ventas.test.sql`).
+- **Sin stock:** se permite vender con aviso; la venta queda marcada.
+- **A prueba de cortes:** el carrito se guarda en la tablet (`localStorage`).
+  Cada cobro usa un id generado en la tablet; si no hay respuesta, ese id se
+  guarda y "Reintentar" reusa el mismo, así `registrar_venta` nunca duplica.
+  Si el carrito cambió tras un intento sin respuesta, primero se consulta si
+  aquel se registró.
+- **Recibo:** enlace `wa.me` con el texto del recibo (con o sin número).
+- **Ventas del día** (`/panel/ventas`): lista por día, detalle, reenviar recibo
+  y anular con motivo (solo dueña/admin; las piezas vuelven al stock).
+
+## 7. Plan de la fase 1
 
 Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 
@@ -174,7 +198,7 @@ Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 2. ✅ Esquema: migraciones, RLS, funciones, seed y tests pgTAP.
 3. ✅ Login + panel + PWA + inicio con 3 botones.
 4. ✅ Importador .xlsx + fotos del .zip (con reporte de errores).
-5. POS: búsqueda, carrito, cobro, recibo WhatsApp, anular; escáner cámara y USB.
+5. ✅ POS: búsqueda, carrito, cobro, recibo WhatsApp, anular; escáner cámara y USB.
 6. Cierre de caja.
 7. Productos (crear/editar/archivar, fotos) e inventario (entradas, ajustes, historial).
 8. **Prueba real en el local.**

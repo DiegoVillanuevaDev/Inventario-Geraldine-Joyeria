@@ -56,6 +56,14 @@ En la tablet Samsung, abrir la URL de la app en **Chrome** → menú ⋮ →
 y abre directo en el panel, a pantalla completa. Si no hay internet, muestra
 una pantalla de "Sin conexión" con botón para reintentar.
 
+## Vender
+
+**Vender** → escanear la etiqueta (cámara o lector USB) o buscar por código o
+nombre → **Cobrar** → tocar el billete con que pagan, Transferencia o Tarjeta.
+Se puede mandar el recibo por WhatsApp. Si se va el internet, el carrito no se
+pierde y **Reintentar** no duplica la venta. Las ventas del día (y anularlas)
+están en **Ventas de hoy**. Detalle en [docs/ARQUITECTURA.md §6](docs/ARQUITECTURA.md).
+
 ## Importar el inventario
 
 En la PC, entrar como dueña/admin → **Importar inventario desde Excel** (abajo

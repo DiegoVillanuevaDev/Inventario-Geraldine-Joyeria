@@ -6,7 +6,8 @@ import type JSZip from "jszip";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, FolderArchive, XCircle } from "lucide-react";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import type { Json } from "@/lib/supabase/database.types";
-import { formatearDolares } from "@/lib/formato";
+import { formatearDolares, hoySV } from "@/lib/formato";
+import { todas } from "@/lib/supabase/todas";
 import { hashArchivo, leerLibro } from "@/lib/importador/excel";
 import { planificarFotos, type PlanFotos } from "@/lib/importador/fotos";
 import { agruparProblemas, describirProblema } from "@/lib/importador/reporte";
@@ -41,23 +42,6 @@ type Fase =
   | { fase: "error"; mensaje: string };
 
 const supabase = () => supabaseNavegador();
-
-/** Trae todas las filas de una consulta, de 1000 en 1000. */
-async function todas<T>(
-  consulta: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-): Promise<T[]> {
-  const filas: T[] = [];
-  for (let desde = 0; ; desde += 1000) {
-    const { data, error } = await consulta(desde, desde + 999);
-    if (error) throw new Error(error.message);
-    filas.push(...(data ?? []));
-    if (!data || data.length < 1000) return filas;
-  }
-}
-
-function hoySV(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/El_Salvador" }).format(new Date());
-}
 
 function mensajeDeError(e: unknown): string {
   const m = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String(e.message) : String(e);

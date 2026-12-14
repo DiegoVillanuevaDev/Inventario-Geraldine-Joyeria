@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatearDolares, formatearFechaLarga, saludo } from "./formato";
+import { formatearDia, formatearDolares, formatearFechaLarga, hoySV, saludo, sumarDias } from "./formato";
 
 describe("formatearDolares", () => {
   it.each([
@@ -26,5 +26,18 @@ describe("fechas en El Salvador (UTC-6)", () => {
     expect(saludo(casiMedianoche)).toBe("Buenas noches");
     expect(saludo(new Date("2026-12-14T15:00:00Z"))).toBe("Buenos días"); // 9:00 SV
     expect(saludo(new Date("2026-12-14T20:00:00Z"))).toBe("Buenas tardes"); // 14:00 SV
+  });
+});
+
+
+describe("días de El Salvador", () => {
+  it("hoySV usa la hora de El Salvador (UTC-6)", () => {
+    expect(hoySV(new Date("2026-12-15T05:30:00Z"))).toBe("2026-12-14");
+    expect(hoySV(new Date("2026-12-15T06:30:00Z"))).toBe("2026-12-15");
+  });
+  it("sumar días y nombre del día", () => {
+    expect(sumarDias("2026-12-31", 1)).toBe("2027-01-01");
+    expect(sumarDias("2026-03-01", -1)).toBe("2026-02-28");
+    expect(formatearDia("2026-12-14")).toBe("Lunes 14 de diciembre");
   });
 });

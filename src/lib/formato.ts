@@ -27,3 +27,30 @@ export function saludo(fecha: Date = new Date()): string {
   if (hora < 19) return "Buenas tardes";
   return "Buenas noches";
 }
+
+/** Fecha de hoy en El Salvador como "YYYY-MM-DD" (igual que `hoy_sv()` en la base). */
+export function hoySV(fecha: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_HORARIA }).format(fecha);
+}
+
+/** Suma días a una fecha "YYYY-MM-DD". */
+export function sumarDias(dia: string, dias: number): string {
+  const d = new Date(`${dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
+const hora = new Intl.DateTimeFormat("es-SV", { hour: "numeric", minute: "2-digit", timeZone: ZONA_HORARIA });
+
+/** "2:30 p. m." */
+export function formatearHora(iso: string): string {
+  return hora.format(new Date(iso));
+}
+
+const diaCorto = new Intl.DateTimeFormat("es-SV", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+/** "2026-12-14" → "Lunes 14 de diciembre". */
+export function formatearDia(dia: string): string {
+  const t = diaCorto.format(new Date(`${dia}T12:00:00Z`)).replace(",", "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
