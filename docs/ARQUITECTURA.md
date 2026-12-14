@@ -130,20 +130,41 @@ lista lo que haya quedado pendiente para reintentarlo.
 
 | Columna | Campo |
 |---|---|
-| A Código | `productos.codigo` (validado; duplicados/vacíos → error) |
-| B Producto · C Categoría | `nombre` · se valida que coincida con el prefijo |
+| A Código | `productos.codigo` (validado; duplicados/vacíos → error; formatos reparables como `ARE'003` se corrigen con aviso) |
+| B Producto · C Categoría | `nombre` (vacío → nombre provisional "Sets SET-003" con aviso) · se valida que coincida con el prefijo |
 | E Precio venta · F Costo unitario | `precio_venta` · `costo_unitario` |
-| D Stock actual | movimiento `carga_inicial` (se verifica = H Total ingresado − I Vendidas) |
+| D Stock actual | movimiento `carga_inicial` (se verifica = H Total ingresado − I Vendidas; manda el Stock actual) |
 | L Origen | `origen` (Hecha a mano / Comprada) |
 | M Proveedor · N Fecha ingreso | `proveedor_id` (crea o reusa) · `fecha_ingreso` |
 | O Notas | `notas` |
 | P Foto | nombres de archivo separados por coma → `producto_fotos` (orden = posición) |
-| Q Descripción | `descripcion` (aprobada); si contiene "piedra natural" → `tipo_piedra = natural` |
-| R Modelo | crea o reusa `modelos` |
+| Q Descripción | `descripcion` (aprobada); "piedra(s) natural(es)" → `tipo_piedra = natural`; "circonia" → `circonia` |
+| R Modelo | crea o reusa `modelos` (por slug) |
 | S Etiqueta | Individual → `es_grupal = false`; Stand → `true` (manda sobre la categoría) |
 | T En catálogo web | Sí → fotos `publica = true`; No → `false`; Sin foto → sin fotos; Revisar → `false` |
 
-La hoja "Ventas" se importa como ventas `origen = importacion` (hoy está vacía).
+Las columnas se buscan **por el texto del encabezado**, no por la letra: si se
+inserta o mueve una columna, el importador sigue funcionando.
+
+La hoja "Ventas" se importa como ventas `origen = importacion` (no cuentan en la
+caja), a las 12:00 del día indicado. La `carga_inicial` suma esas piezas al
+Stock actual, de modo que tras registrar las ventas el stock queda igual al Excel.
+
+**Cómo funciona** (`/panel/importar`, solo dueña/admin, pensado para la PC):
+
+1. El navegador lee el .xlsx (SheetJS) y lo valida (`src/lib/importador/`):
+   errores (la fila no entra) y avisos (entra igual). Nada se guarda aún.
+2. Al confirmar, `importar_inventario()` crea productos, modelos, proveedores,
+   stock y ventas en **una sola transacción**. Los códigos que ya existen se
+   omiten (no se pisa nada editado en la app) y el mismo archivo (hash
+   SHA-256) no se aplica dos veces. Queda registro en `importaciones`.
+3. Las fotos del .zip se comprimen en el navegador a WebP (original 1600 px en
+   `productos`; copia 1200 px en `catalogo` si es pública) y se registran en
+   `producto_fotos`. Las ya subidas se saltan: si alguna falla, se vuelve a
+   importar el mismo .zip y solo se suben las que faltan.
+
+Para revisar un Excel sin importar nada:
+`npm run importar:revisar -- data/inventario.xlsx [fotos.zip]`.
 
 ## 6. Plan de la fase 1
 
@@ -152,7 +173,7 @@ Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 1. ✅ Base del proyecto (Next.js, Supabase local, CI, README).
 2. ✅ Esquema: migraciones, RLS, funciones, seed y tests pgTAP.
 3. ✅ Login + panel + PWA + inicio con 3 botones.
-4. Importador .xlsx (con reporte de errores).
+4. ✅ Importador .xlsx + fotos del .zip (con reporte de errores).
 5. POS: búsqueda, carrito, cobro, recibo WhatsApp, anular; escáner cámara y USB.
 6. Cierre de caja.
 7. Productos (crear/editar/archivar, fotos) e inventario (entradas, ajustes, historial).

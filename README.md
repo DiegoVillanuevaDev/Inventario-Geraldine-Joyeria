@@ -56,6 +56,15 @@ En la tablet Samsung, abrir la URL de la app en **Chrome** → menú ⋮ →
 y abre directo en el panel, a pantalla completa. Si no hay internet, muestra
 una pantalla de "Sin conexión" con botón para reintentar.
 
+## Importar el inventario
+
+En la PC, entrar como dueña/admin → **Importar inventario desde Excel** (abajo
+en el inicio) → elegir el .xlsx y, opcional, el .zip con fotos nombradas por
+código (`ARE-001-1.jpg`). Se muestra la revisión (totales, errores y avisos);
+nada se guarda hasta tocar **Importar**. Se puede repetir sin duplicar: los
+códigos existentes se omiten y las fotos ya subidas se saltan. Detalle en
+[docs/ARQUITECTURA.md §5](docs/ARQUITECTURA.md).
+
 ## Scripts
 
 | Script | Qué hace |
@@ -66,6 +75,7 @@ una pantalla de "Sin conexión" con botón para reintentar.
 | `npm run check` | Lint + tipos + tests TS |
 | `npm run db:reset` | Recrea la base local con migraciones + seed |
 | `npm run db:types` | Genera los tipos TS del esquema (`src/lib/supabase/database.types.ts`) |
+| `npm run importar:revisar -- <archivo.xlsx> [fotos.zip]` | Revisa el Excel (y el zip) sin importar nada |
 | `node scripts/generar-iconos.mjs` | Regenera los íconos de la app |
 
 ## Estructura

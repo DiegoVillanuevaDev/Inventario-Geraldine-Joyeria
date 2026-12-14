@@ -3,7 +3,7 @@
 -- =============================================================================
 -- Cada carga queda registrada con su reporte de errores. El hash del archivo
 -- permite avisar si se intenta importar el mismo archivo dos veces.
--- La función que importa (importar_lote) llega en el paso del importador.
+-- La función que importa es importar_inventario (migración 08_importador).
 
 create table public.importaciones (
   id              uuid primary key default gen_random_uuid(),

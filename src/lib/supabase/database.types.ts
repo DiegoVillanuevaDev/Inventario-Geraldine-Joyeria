@@ -498,6 +498,9 @@ isOneToOne: false
 "hoy_sv":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"importar_inventario":
+{ Args: { "p_archivo_hash": string,"p_archivo_nombre": string,"p_productos": Json,"p_reporte"?: Json,"p_ventas"?: Json }; Returns: Json
+                           },
 "marcar_etiquetas_impresas":
 { Args: { "p_producto_ids": (string)[] }; Returns: number
                            },

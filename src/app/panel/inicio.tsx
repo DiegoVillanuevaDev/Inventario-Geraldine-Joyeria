@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Gem, ScanLine, Wallet, type LucideIcon } from "lucide-react";
+import { FileSpreadsheet, Gem, ScanLine, Wallet, type LucideIcon } from "lucide-react";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { formatearDolares, formatearFechaLarga, saludo } from "@/lib/formato";
@@ -71,6 +71,15 @@ export function Inicio() {
         <BotonPrincipal href="/panel/productos" icono={Gem} titulo="Productos" detalle="Buscar, precios y stock" />
         <BotonPrincipal href="/panel/caja" icono={Wallet} titulo="Caja" detalle="Ventas del día y cierre" />
       </nav>
+
+      {perfil.esGestor && (
+        <Link
+          href="/panel/importar"
+          className="flex items-center gap-2 self-center rounded-xl px-4 py-3 text-lg text-tinta-suave underline-offset-4 hover:underline"
+        >
+          <FileSpreadsheet aria-hidden className="size-5" /> Importar inventario desde Excel
+        </Link>
+      )}
     </div>
   );
 }

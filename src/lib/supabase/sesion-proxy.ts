@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
+import { destinoSeguro } from "@/lib/rutas";
 
 /** Rutas que requieren sesión. */
 const PRIVADAS = ["/panel"];
@@ -57,7 +58,8 @@ export async function actualizarSesion(request: NextRequest) {
 
   if (conSesion && ruta === LOGIN) {
     const url = request.nextUrl.clone();
-    url.pathname = "/panel";
+    // Respeta ?siguiente= (el formulario también navega ahí; así no compiten).
+    url.pathname = destinoSeguro(request.nextUrl.searchParams.get("siguiente"));
     url.search = "";
     return redirigirConservandoCookies(url, respuesta);
   }
