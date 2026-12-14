@@ -72,6 +72,13 @@ conteo), edita, archiva y maneja las **fotos** (cámara o galería, principal y
 cuáles van a la web). **Nuevo** crea un producto con el siguiente código libre
 de la categoría. Detalle en [docs/ARQUITECTURA.md §8](docs/ARQUITECTURA.md).
 
+## Resumen del negocio
+
+Solo para la dueña: **Resumen** (desde el inicio) muestra el mes con gráficos,
+lo más vendido con su foto, qué reponer y cuánto pedir, lo que está estancado,
+qué días y horas se vende más, la meta del mes y consejos de qué hacer. Se
+puede compartir por WhatsApp. Detalle en [docs/ARQUITECTURA.md §9](docs/ARQUITECTURA.md).
+
 ## Cerrar la caja
 
 **Caja** muestra lo vendido en el día por método de pago. Para cuadrar: fondo
@@ -100,6 +107,8 @@ códigos existentes se omiten y las fotos ya subidas se saltan. Detalle en
 | `npm run db:types` | Genera los tipos TS del esquema (`src/lib/supabase/database.types.ts`) |
 | `npm run importar:revisar -- <archivo.xlsx> [fotos.zip]` | Revisa el Excel (y el zip) sin importar nada |
 | `node scripts/generar-iconos.mjs` | Regenera los íconos de la app |
+| `npm run demo:ventas` | **Solo local:** crea ~4 meses de ventas de prueba "[demo]" para ver el Resumen |
+| `npm run demo:borrar` | **Solo local:** borra las ventas "[demo]" y deja el stock como estaba |
 
 ## Estructura
 

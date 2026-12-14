@@ -231,7 +231,39 @@ Para revisar un Excel sin importar nada:
   la principal, se publica o despublica (crea o borra la copia pública) y se
   borra (fila y archivos).
 
-## 9. Plan de la fase 1
+## 9. Resumen del negocio (`/panel/resumen`, adelanto de la fase 3)
+
+Solo dueña/admin. Todo sale de `resumen_negocio(desde, hasta)` en una consulta.
+
+- **Mes a mes** (`?mes=YYYY-MM`). El mes en curso se compara contra los
+  **mismos días** del mes anterior y muestra la proyección al cierre ("a este
+  ritmo cierras en…") y la **meta del mes** (`configuracion.meta_mensual`,
+  `guardar_meta_mensual()`).
+- **Cifras:** vendido, ganancia estimada y margen (solo líneas con costo),
+  ventas, piezas y ticket promedio, cada una con su variación.
+- **Qué hacer ahora:** consejos armados con reglas a partir de los números
+  (`src/lib/resumen/analisis.ts`, con tests): reponer, meta, baja o subida,
+  estancados, categoría estrella, lo que más ganancia deja, mejor día y hora
+  pico (desde 10 ventas), ticket de 1 pieza, descuentos altos, fotos y costos
+  faltantes.
+- **Gráficos** (HTML propio, un solo color, detalle al tocar): ventas por día
+  con promedio, por día de semana, por hora (solo ventas del POS), últimos 6
+  meses; barras por categoría y método de pago.
+- **Con foto:** lo más vendido (el #1 destacado, con stock restante), lo que
+  más ganancia deja, **toca reponer** y **estancados**; cada uno abre su ficha.
+- **Toca reponer** (hoy): ritmo de los últimos 60 días; entra si queda menos
+  del mínimo o para menos de 30 días; sugiere pedir lo que alcanza para ~45
+  días y cuánto cuesta.
+- **Estancados** (hoy): con stock y sin ventas hace `dias_producto_dormido`
+  (60) días, contando desde la última venta o el ingreso. Los productos
+  importados sin fecha de ingreso cuentan desde la importación.
+- **Compartir** el resumen por WhatsApp.
+- Las ventas importadas sí cuentan (son ventas reales); no cuentan en la caja.
+
+Datos de prueba solo locales: `npm run demo:ventas` crea ~4 meses de ventas
+"[demo]" y `npm run demo:borrar` las quita y restaura todo.
+
+## 10. Plan de la fase 1
 
 Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 

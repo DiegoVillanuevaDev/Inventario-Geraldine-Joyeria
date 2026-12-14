@@ -16,7 +16,9 @@
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
     "check": "npm run lint && npm run typecheck && npm test",
-    "importar:revisar": "tsx scripts/revisar-excel.mts"
+    "importar:revisar": "tsx scripts/revisar-excel.mts",
+    "demo:ventas": "docker exec -i supabase_db_gery-collection psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < scripts/dev/demo-ventas.sql",
+    "demo:borrar": "docker exec -i supabase_db_gery-collection psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < scripts/dev/borrar-demo-ventas.sql"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

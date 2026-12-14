@@ -495,6 +495,9 @@ isOneToOne: false
 "exigir_personal":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"guardar_meta_mensual":
+{ Args: { "p_monto": number }; Returns: undefined
+                           },
 "guardar_producto":
 { Args: { "p_datos": Json,"p_id"?: string,"p_stock_inicial"?: number }; Returns: string
                            },
@@ -515,6 +518,12 @@ isOneToOne: false
                            },
 "resumen_caja":
 { Args: { "p_dia"?: string,"p_fondo_inicial"?: number }; Returns: Json
+                           },
+"resumen_negocio":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: Json
+                           },
+"resumen_totales":
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: Json
                            },
 "rol_actual":
 { Args: Record<PropertyKey, never>; Returns: string
