@@ -1,0 +1,85 @@
+# Gery Collection — Sistema de tienda
+
+Punto de venta, inventario y (más adelante) catálogo web de **Gery Collection**,
+joyería en San Salvador. Todo en español, moneda USD, zona horaria
+America/El_Salvador.
+
+> Regla de diseño n.º 1: **vender en 3 toques**, con botones grandes, poco texto
+> y nada que se pueda romper.
+
+- Arquitectura, modelo de datos y plan por fases: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)
+
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| App | Next.js (App Router) + TypeScript + Tailwind, instalable como PWA |
+| Datos | Supabase: PostgreSQL + Auth + Storage |
+| Lógica crítica | Funciones SQL transaccionales (`registrar_venta`, `registrar_entrada`, …) |
+| Tests | Vitest (TS) y pgTAP (base de datos) |
+| Deploy | Netlify (app) + Supabase (base de datos) |
+
+## Requisitos
+
+- Node.js 24+
+- Docker Desktop (para Supabase local)
+
+## Puesta en marcha (desarrollo)
+
+```bash
+npm install
+npm run db:start          # levanta Supabase local (la 1.ª vez descarga imágenes)
+cp .env.example .env.local
+# Copia en .env.local la URL y la "Publishable key" que imprime db:start
+# (también: npx supabase status)
+npm run dev               # http://localhost:3000
+```
+
+- Supabase Studio local: http://127.0.0.1:54323
+- `npm run db:reset` borra la base local, aplica las migraciones y carga
+  `supabase/seed.sql` (datos de prueba inventados).
+- Usuarios de prueba: ver el encabezado de `supabase/seed.sql`. Solo existen en local.
+
+## Scripts
+
+| Script | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm test` | Tests de TypeScript (Vitest) |
+| `npm run db:test` | Tests de base de datos (pgTAP) — requiere `db:start` |
+| `npm run check` | Lint + tipos + tests TS |
+| `npm run db:reset` | Recrea la base local con migraciones + seed |
+| `npm run db:types` | Genera los tipos TS del esquema |
+
+## Estructura
+
+```
+src/app/            Next.js: panel (PWA) y, en fase 2, catálogo público
+src/lib/            Lógica pura reutilizable (códigos, dinero, importador…)
+supabase/
+  migrations/       Esquema versionado (SQL)
+  seed.sql          Datos de prueba para desarrollo
+  tests/database/   Tests pgTAP
+data/               Archivos reales del negocio (ignorados por git)
+docs/               Arquitectura y decisiones
+```
+
+## Reglas del dominio (resumen)
+
+- **Código**: `^[A-Z]{3}-\d{3,4}(-[A-Z]{2,3})?$`, p. ej. `ARE-001`, `ACC-1000`,
+  `ARE-003-VE`. Único y nunca se reutiliza (los productos se archivan, no se borran).
+- **Stock** = suma de movimientos de inventario. Nunca se edita un número.
+- **Stand** (`es_grupal`): un código para una línea de piezas al mismo precio;
+  una sola etiqueta grande con QR; cada escaneo vende 1 pieza del grupo.
+- **Web**: un producto se publica si está activo, tiene stock y al menos una
+  foto marcada como pública.
+- Se puede vender aunque el sistema marque stock 0: la venta queda señalada para
+  revisar el conteo.
+
+## Seguridad
+
+- Nunca subas `.env.local` ni archivos de `data/`.
+- El registro público está desactivado: los usuarios los crea el admin y solo
+  acceden si tienen un perfil activo (`perfiles`).
+- Las tablas de inventario, ventas y caja no se escriben directo: solo mediante
+  funciones SQL que validan rol y reglas.
