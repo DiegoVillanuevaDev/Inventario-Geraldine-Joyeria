@@ -40,6 +40,22 @@ npm run dev               # http://localhost:3000
   `supabase/seed.sql` (datos de prueba inventados).
 - Usuarios de prueba: ver el encabezado de `supabase/seed.sql`. Solo existen en local.
 
+## Usuarios
+
+- **Local:** el seed crea una dueña y un admin de prueba (ver el encabezado de
+  `supabase/seed.sql`).
+- **Producción:** el registro público está desactivado. Para dar acceso:
+  1. Supabase → Authentication → Users → *Add user* (correo + contraseña).
+  2. Insertar su perfil: `insert into perfiles (id, nombre, rol) values ('<id>', 'Nombre', 'duena');`
+  Sin perfil activo, la cuenta entra pero ve "Esta cuenta todavía no tiene acceso".
+
+## Instalar en la tablet (PWA)
+
+En la tablet Samsung, abrir la URL de la app en **Chrome** → menú ⋮ →
+**Agregar a pantalla principal / Instalar app**. Queda como "Gery" con su ícono
+y abre directo en el panel, a pantalla completa. Si no hay internet, muestra
+una pantalla de "Sin conexión" con botón para reintentar.
+
 ## Scripts
 
 | Script | Qué hace |
@@ -49,7 +65,8 @@ npm run dev               # http://localhost:3000
 | `npm run db:test` | Tests de base de datos (pgTAP) — requiere `db:start` |
 | `npm run check` | Lint + tipos + tests TS |
 | `npm run db:reset` | Recrea la base local con migraciones + seed |
-| `npm run db:types` | Genera los tipos TS del esquema |
+| `npm run db:types` | Genera los tipos TS del esquema (`src/lib/supabase/database.types.ts`) |
+| `node scripts/generar-iconos.mjs` | Regenera los íconos de la app |
 
 ## Estructura
 

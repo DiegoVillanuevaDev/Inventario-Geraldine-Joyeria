@@ -151,7 +151,7 @@ Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 
 1. ✅ Base del proyecto (Next.js, Supabase local, CI, README).
 2. ✅ Esquema: migraciones, RLS, funciones, seed y tests pgTAP.
-3. Login + panel + PWA + inicio con 3 botones.
+3. ✅ Login + panel + PWA + inicio con 3 botones.
 4. Importador .xlsx (con reporte de errores).
 5. POS: búsqueda, carrito, cobro, recibo WhatsApp, anular; escáner cámara y USB.
 6. Cierre de caja.

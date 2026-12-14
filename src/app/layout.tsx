@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Playfair_Display } from "next/font/google";
+import { AvisoConexion } from "@/components/aviso-conexion";
+import { RegistrarServiceWorker } from "@/components/registrar-sw";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -7,23 +9,41 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const marca = Playfair_Display({
+  variable: "--font-marca",
   subsets: ["latin"],
+  weight: ["500", "600"],
 });
 
 export const metadata: Metadata = {
-  title: "Gery Collection",
+  title: {
+    default: "Gery Collection",
+    template: "%s · Gery Collection",
+  },
   description: "Elegancia en cada Detalle",
+  applicationName: "Gery Collection",
+  appleWebApp: {
+    capable: true,
+    title: "Gery",
+    statusBarStyle: "default",
+  },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#fbf8f3",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="es" className={`${geistSans.variable} ${marca.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <AvisoConexion />
+        {children}
+        <RegistrarServiceWorker />
+      </body>
     </html>
   );
 }

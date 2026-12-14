@@ -1,26 +1,51 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/*
+ * Marca Gery Collection: dorado y café sobre blanco, elegante.
+ * Siempre en modo claro (la tablet de la tienda no cambia de tema).
+ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-fondo: #fbf8f3;        /* crema muy suave */
+  --color-superficie: #ffffff;
+  --color-tinta: #3b2a1f;        /* café oscuro: texto */
+  --color-tinta-suave: #7a6656;
+  --color-borde: #e8dfd2;
+
+  --color-oro: #b08d57;
+  --color-oro-oscuro: #8c6c3d;
+  --color-oro-claro: #f3eadb;
+  --color-cafe: #5a3e2b;
+
+  --color-exito: #2f7d4f;
+  --color-exito-claro: #e5f3ea;
+  --color-alerta: #b45309;
+  --color-alerta-claro: #fdf1e2;
+  --color-peligro: #b42318;
+  --color-peligro-claro: #fdecea;
+
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-marca: var(--font-marca);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--color-fondo);
+  color: var(--color-tinta);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  /* Evita el rebote/arrastre de la página en Android al usar la app instalada. */
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Foco visible y grande para quien usa teclado o lector. */
+:focus-visible {
+  outline: 3px solid var(--color-oro);
+  outline-offset: 2px;
 }

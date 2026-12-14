@@ -51,3 +51,6 @@ supabase/snippets
 # datos reales del negocio (inventario, ventas): nunca al repo
 /data/*
 !/data/README.md
+
+# Claude Code: preferencias locales
+.claude/settings.local.json

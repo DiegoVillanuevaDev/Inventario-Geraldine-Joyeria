@@ -1,0 +1,106 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Gem, ScanLine, Wallet, type LucideIcon } from "lucide-react";
+import { supabaseNavegador } from "@/lib/supabase/cliente";
+import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
+import { formatearDolares, formatearFechaLarga, saludo } from "@/lib/formato";
+import { usePerfil } from "./sesion";
+
+type ResumenHoy = { total: string; ventas: number };
+
+export function Inicio() {
+  const perfil = usePerfil();
+  const [resumen, setResumen] = useState<ResumenHoy | null>(null);
+
+  useEffect(() => {
+    if (!perfil) return;
+    let vigente = true;
+    supabaseNavegador()
+      .rpc("resumen_caja")
+      .then(({ data, error }) => {
+        if (error) {
+          if (esErrorDeRed(error)) reportarFalloDeRed();
+          return;
+        }
+        reportarExito();
+        const r = data as { total_ventas: number | string; num_ventas: number };
+        if (vigente) setResumen({ total: formatearDolares(r.total_ventas), ventas: r.num_ventas });
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [perfil]);
+
+  if (!perfil) return null;
+
+  // Después del guard: en el prerender (sin sesión) nunca se evalúa la hora.
+  const ahora = new Date();
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 sm:p-8">
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-lg text-tinta-suave">{formatearFechaLarga(ahora)}</p>
+          <h1 className="font-marca text-4xl font-semibold text-cafe">
+            {saludo(ahora)}, {perfil.nombre}
+          </h1>
+        </div>
+        <p className="rounded-2xl bg-oro-claro px-5 py-3 text-xl" aria-live="polite">
+          Hoy:{" "}
+          {resumen ? (
+            <>
+              <strong className="font-semibold">{resumen.total}</strong> en {resumen.ventas}{" "}
+              {resumen.ventas === 1 ? "venta" : "ventas"}
+            </>
+          ) : (
+            <span className="text-tinta-suave">…</span>
+          )}
+        </p>
+      </section>
+
+      <nav aria-label="Acciones principales" className="grid flex-1 grid-cols-2 gap-4 landscape:md:grid-cols-3">
+        <BotonPrincipal
+          href="/panel/vender"
+          icono={ScanLine}
+          titulo="Vender"
+          detalle="Escanear y cobrar"
+          destacado
+        />
+        <BotonPrincipal href="/panel/productos" icono={Gem} titulo="Productos" detalle="Buscar, precios y stock" />
+        <BotonPrincipal href="/panel/caja" icono={Wallet} titulo="Caja" detalle="Ventas del día y cierre" />
+      </nav>
+    </div>
+  );
+}
+
+function BotonPrincipal({
+  href,
+  icono: Icono,
+  titulo,
+  detalle,
+  destacado = false,
+}: {
+  href: string;
+  icono: LucideIcon;
+  titulo: string;
+  detalle: string;
+  destacado?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={[
+        "flex min-h-40 flex-col items-center justify-center gap-3 rounded-3xl border p-6 text-center shadow-sm transition-transform active:scale-[0.98] md:min-h-64",
+        destacado
+          ? "col-span-2 border-oro-oscuro bg-oro text-white active:bg-oro-oscuro landscape:md:col-span-1"
+          : "border-borde bg-superficie text-cafe active:bg-oro-claro",
+      ].join(" ")}
+    >
+      <Icono aria-hidden className="size-16" strokeWidth={1.5} />
+      <span className="font-marca text-3xl font-semibold sm:text-4xl">{titulo}</span>
+      <span className={destacado ? "text-lg text-white/90" : "text-lg text-tinta-suave"}>{detalle}</span>
+    </Link>
+  );
+}
