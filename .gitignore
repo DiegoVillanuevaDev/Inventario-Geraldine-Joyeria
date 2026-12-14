@@ -54,3 +54,6 @@ supabase/snippets
 
 # Claude Code: preferencias locales
 .claude/settings.local.json
+
+# netlify (CLI local)
+.netlify

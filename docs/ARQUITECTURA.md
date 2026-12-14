@@ -308,4 +308,4 @@ Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 7. ✅ Productos (crear/editar/archivar, fotos) e inventario (entradas, ajustes, historial).
 8. **Prueba real en el local.**
 9. ✅ Etiquetas PDF (carta + térmica) y exportación .xlsx/CSV + respaldo diario.
-10. Deploy a Netlify + Supabase producción.
+10. Deploy a Netlify + Supabase producción — preparado (`netlify.toml`, scripts de usuarios y respaldo, guía en [PUBLICAR.md](PUBLICAR.md)); falta hacerlo con las cuentas.

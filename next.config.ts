@@ -1,5 +1,16 @@
 import type { NextConfig } from "next";
 
+// En Netlify (NETLIFY=true durante el build), sin estas variables la app
+// compilaría igual pero no podría conectarse: mejor que el build falle claro.
+if (process.env.NETLIFY === "true") {
+  for (const variable of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"]) {
+    if (!process.env[variable]) throw new Error(`Falta la variable ${variable} en Netlify (ver docs/PUBLICAR.md).`);
+  }
+  if (/127\.0\.0\.1|localhost/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")) {
+    throw new Error("NEXT_PUBLIC_SUPABASE_URL apunta a la base local; en Netlify va la URL del proyecto de Supabase.");
+  }
+}
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
@@ -25,6 +36,8 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Cámara solo para el escáner de la propia app; nada más.
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
         ],
       },
       {

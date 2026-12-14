@@ -112,6 +112,12 @@ nada se guarda hasta tocar **Importar**. Se puede repetir sin duplicar: los
 códigos existentes se omiten y las fotos ya subidas se saltan. Detalle en
 [docs/ARQUITECTURA.md §5](docs/ARQUITECTURA.md).
 
+## Publicar
+
+Supabase (base) + Netlify (app), paso a paso en **[docs/PUBLICAR.md](docs/PUBLICAR.md)**.
+Cada `git push` a `main` publica solo; las migraciones nuevas se suben antes con
+`npx supabase db push`.
+
 ## Scripts
 
 | Script | Qué hace |
@@ -123,7 +129,8 @@ códigos existentes se omiten y las fotos ya subidas se saltan. Detalle en
 | `npm run db:reset` | Recrea la base local con migraciones + seed |
 | `npm run db:types` | Genera los tipos TS del esquema (`src/lib/supabase/database.types.ts`) |
 | `npm run importar:revisar -- <archivo.xlsx> [fotos.zip]` | Revisa el Excel (y el zip) sin importar nada |
-| `npm run respaldo` | Hace el respaldo diario a mano y lo sube al bucket `respaldos` (usa `.env.local`) |
+| `npm run respaldo` | Hace el respaldo diario a mano y lo sube al bucket `respaldos` (usa `.env.local`; `-- --env .env.produccion` para producción) |
+| `npm run usuario -- <lista\|crear\|clave\|desactivar\|activar>` | Usuarios del panel (no hay registro). Ver [docs/PUBLICAR.md §5](docs/PUBLICAR.md) |
 | `node scripts/generar-iconos.mjs` | Regenera los íconos de la app |
 | `npm run demo:ventas` | **Solo local:** crea ~4 meses de ventas de prueba "[demo]" para ver el Resumen |
 | `npm run demo:borrar` | **Solo local:** borra las ventas "[demo]" y deja el stock como estaba |

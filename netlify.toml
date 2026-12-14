@@ -1,0 +1,17 @@
+# Netlify: Next.js con su integración oficial (se instala sola al detectar Next).
+# Variables de entorno: se ponen en Netlify → Site configuration → Environment
+# variables (ver docs/PUBLICAR.md). Nunca aquí: este archivo está en el repo.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # Sin telemetría de Next en los builds.
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[functions]
+  # Respaldo diario (función programada).
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
