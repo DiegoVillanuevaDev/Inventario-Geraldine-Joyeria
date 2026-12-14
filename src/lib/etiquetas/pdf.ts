@@ -99,7 +99,7 @@ function dibujar(page: PDFPage, e: Ubicada, matriz: boolean[][], f: Fuentes, tie
   page.drawText(seguro(f.negrita, precio), { x: tx, y: y + 1, size: tamPrecio, font: f.negrita, color: NEGRO });
 }
 
-function dibujarQR(page: PDFPage, matriz: boolean[][], x: number, y: number, lado: number) {
+export function dibujarQR(page: PDFPage, matriz: boolean[][], x: number, y: number, lado: number) {
   const n = matriz.length;
   // Zona blanca alrededor de 2 módulos (el lector la necesita; el resto lo da el margen).
   const modulo = lado / (n + 4);
@@ -167,7 +167,7 @@ export function lineas(fuente: PDFFont, texto: string, ancho: number, tam: numbe
 }
 
 /** Quita los caracteres que la fuente estándar del PDF no puede escribir (emojis, etc.). */
-function seguro(fuente: PDFFont, texto: string): string {
+export function seguro(fuente: PDFFont, texto: string): string {
   const permitidos = new Set(fuente.getCharacterSet());
   return Array.from(texto.normalize("NFC"))
     .map((ch) => (permitidos.has(ch.codePointAt(0)!) ? ch : ch === "‑" || ch === "–" ? "-" : ""))

@@ -82,3 +82,30 @@ describe("PDF", () => {
     expect(doc.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
   });
 });
+
+describe("cartel de vitrina", () => {
+  it("dos páginas carta: cartel y 4 tarjetas; el QR lleva al catálogo", async () => {
+    const { pdfVitrina } = await import("./vitrina");
+    const url = "https://gery-collection.netlify.app";
+    const bytes = await pdfVitrina({ url, tienda: "Gery Collection", lema: "Elegancia en cada Detalle", horas: 24 });
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBe(2);
+    expect(doc.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
+    // El QR del cartel decodifica a la URL (misma matriz que se dibuja).
+    const m = matrizQR(url);
+    const escala = 4;
+    const lado = (m.length + 8) * escala;
+    const datos = new Uint8ClampedArray(lado * lado * 4).fill(255);
+    m.forEach((fila, f) =>
+      fila.forEach((oscuro, c) => {
+        if (!oscuro) return;
+        for (let dy = 0; dy < escala; dy++)
+          for (let dx = 0; dx < escala; dx++) {
+            const i = (((f + 4) * escala + dy) * lado + (c + 4) * escala + dx) * 4;
+            datos[i] = datos[i + 1] = datos[i + 2] = 0;
+          }
+      }),
+    );
+    expect(jsQR(datos, lado, lado)?.data).toBe(url);
+  });
+});

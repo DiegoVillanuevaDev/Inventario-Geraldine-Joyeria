@@ -46,7 +46,12 @@ export function Cobro({
   cobrar,
   alCerrar,
   alNuevaVenta,
+  canalFijo,
+  textoTerminar = "Nueva venta",
 }: {
+  textoTerminar?: string;
+  /** Si viene (p. ej. cobrar un apartado de la web), no se pregunta el canal. */
+  canalFijo?: string;
   carrito: Carrito;
   tienda: DatosTienda;
   cobrar: (datos: DatosCobro) => Promise<ResultadoCobro>;
@@ -85,7 +90,7 @@ export function Cobro({
   if (estado.fase === "listo") {
     return (
       <Hoja>
-        <VentaLista venta={estado.venta} tienda={tienda} alNuevaVenta={alNuevaVenta} />
+        <VentaLista venta={estado.venta} tienda={tienda} alNuevaVenta={alNuevaVenta} textoTerminar={textoTerminar} />
       </Hoja>
     );
   }
@@ -108,7 +113,13 @@ export function Cobro({
         <p className="flex gap-2 rounded-2xl bg-alerta-claro p-3 text-alerta">
           <AlertTriangle className="size-6 shrink-0" />
           <span>
-            {faltantes.map((l) => `${l.producto.codigo}: hay ${Math.max(l.producto.disponible, 0)}, vendes ${l.cantidad}`).join(" · ")}.
+            {faltantes
+              .map(
+                (l) =>
+                  `${l.producto.codigo}: hay ${Math.max(l.producto.disponible, 0)}${l.producto.reservado ? ` (+${l.producto.reservado} apartada${l.producto.reservado > 1 ? "s" : ""} en la web)` : ""}, vendes ${l.cantidad}`,
+              )
+              .join(" · ")}
+            .
             Se puede vender igual; revisa el inventario después.
           </span>
         </p>
@@ -178,7 +189,7 @@ export function Cobro({
               aria-expanded={opciones}
             >
               <ChevronDown className={`size-5 transition-transform ${opciones ? "rotate-180" : ""}`} />
-              Descuento, canal y nota
+              {canalFijo ? "Descuento y nota" : "Descuento, canal y nota"}
               {(descuento || canal !== "local" || nota) && <span className="size-2 rounded-full bg-oro" />}
             </button>
             {opciones && (
@@ -208,6 +219,7 @@ export function Cobro({
                   </div>
                   {problemaDescuento && <span className="text-peligro">{problemaDescuento}</span>}
                 </div>
+                {!canalFijo && (
                 <div className="flex flex-col gap-2">
                   <span className="font-semibold">¿Dónde se vendió?</span>
                   <div className="flex flex-wrap gap-2">
@@ -225,6 +237,7 @@ export function Cobro({
                     ))}
                   </div>
                 </div>
+                )}
                 <label className="flex flex-col gap-2">
                   <span className="font-semibold">Nota</span>
                   <input
@@ -250,7 +263,17 @@ export function Cobro({
   );
 }
 
-function VentaLista({ venta, tienda, alNuevaVenta }: { venta: ResumenVenta; tienda: DatosTienda; alNuevaVenta: () => void }) {
+function VentaLista({
+  venta,
+  tienda,
+  alNuevaVenta,
+  textoTerminar,
+}: {
+  venta: ResumenVenta;
+  tienda: DatosTienda;
+  alNuevaVenta: () => void;
+  textoTerminar: string;
+}) {
   const [telefono, setTelefono] = useState("");
   const cambio = Number(venta.cambio ?? 0);
   const avisos = venta.advertencias ?? [];
@@ -293,7 +316,7 @@ function VentaLista({ venta, tienda, alNuevaVenta }: { venta: ResumenVenta; tien
         autoFocus
         className="flex min-h-20 items-center justify-center rounded-2xl bg-oro text-2xl font-semibold text-white active:bg-oro-oscuro"
       >
-        Nueva venta
+        {textoTerminar}
       </button>
 
       <div className="flex flex-col gap-2 rounded-2xl border border-borde p-4">

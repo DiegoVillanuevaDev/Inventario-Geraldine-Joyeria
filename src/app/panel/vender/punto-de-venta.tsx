@@ -394,7 +394,9 @@ function EtiquetaStock({ p }: { p: ProductoVenta }) {
     p.estado === "archivado"
       ? ["Archivado", "bg-borde text-tinta-suave"]
       : p.disponible <= 0
-        ? ["Sin stock", "bg-alerta-claro text-alerta"]
+        ? (p.reservado ?? 0) > 0
+          ? ["Apartada", "bg-alerta-claro text-alerta"]
+          : ["Sin stock", "bg-alerta-claro text-alerta"]
         : p.es_grupal
           ? [`Stand · ${p.disponible}`, "bg-oro-claro text-cafe"]
           : p.disponible === 1

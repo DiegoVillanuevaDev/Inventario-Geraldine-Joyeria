@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChartColumn, ChevronRight, DatabaseBackup, FileSpreadsheet, Gem, ScanLine, Tag, Wallet, type LucideIcon } from "lucide-react";
+import { ChartColumn, ChevronRight, DatabaseBackup, FileSpreadsheet, Gem, ScanLine, ShoppingBag, Tag, Wallet, type LucideIcon } from "lucide-react";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { formatearDolares, formatearFechaLarga, saludo } from "@/lib/formato";
@@ -13,6 +13,7 @@ type ResumenHoy = { total: string; ventas: number };
 export function Inicio() {
   const perfil = usePerfil();
   const [resumen, setResumen] = useState<ResumenHoy | null>(null);
+  const [apartados, setApartados] = useState<{ total: number; vencidos: number } | null>(null);
 
   useEffect(() => {
     if (!perfil) return;
@@ -27,6 +28,16 @@ export function Inicio() {
         reportarExito();
         const r = data as { total_ventas: number | string; num_ventas: number };
         if (vigente) setResumen({ total: formatearDolares(r.total_ventas), ventas: r.num_ventas });
+      });
+    supabaseNavegador()
+      .from("apartados")
+      .select("expira_en, estado")
+      .in("estado", ["pendiente", "confirmado"])
+      .then(({ data }) => {
+        if (!vigente || !data) return;
+        const ahora = Date.now();
+        const vencidos = data.filter((a) => a.estado === "pendiente" && new Date(a.expira_en).getTime() <= ahora).length;
+        setApartados({ total: data.length - vencidos, vencidos });
       });
     return () => {
       vigente = false;
@@ -71,6 +82,32 @@ export function Inicio() {
         <BotonPrincipal href="/panel/productos" icono={Gem} titulo="Productos" detalle="Buscar, precios y stock" />
         <BotonPrincipal href="/panel/caja" icono={Wallet} titulo="Caja" detalle="Ventas del día y cierre" />
       </nav>
+
+      <Link
+        href="/panel/apartados"
+        className={`flex min-h-16 items-center gap-4 rounded-3xl border px-6 py-3 active:bg-oro-claro ${
+          apartados?.total || apartados?.vencidos ? "border-oro bg-oro-claro text-cafe" : "border-borde bg-superficie text-cafe"
+        }`}
+      >
+        <ShoppingBag aria-hidden className="size-8 shrink-0 text-oro" strokeWidth={1.5} />
+        <span className="flex-1 text-lg">
+          <span className="font-semibold">Apartados de la web</span>
+          <span className="text-tinta-suave">
+            {" · "}
+            {!apartados
+              ? "…"
+              : apartados.total === 0 && apartados.vencidos === 0
+                ? "ninguno pendiente"
+                : [
+                    apartados.total && `${apartados.total} por entregar`,
+                    apartados.vencidos && `${apartados.vencidos} vencido${apartados.vencidos > 1 ? "s" : ""}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+          </span>
+        </span>
+        <ChevronRight aria-hidden className="size-7 shrink-0 text-tinta-suave" />
+      </Link>
 
       {perfil.esGestor && (
         <Link

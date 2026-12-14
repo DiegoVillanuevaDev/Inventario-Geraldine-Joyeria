@@ -23,7 +23,89 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "categorias": {
+            "apartado_items": {
+                  Row: {
+                    "apartado_id": string,"cantidad": number,"codigo": string,"id": number,"nombre": string,"precio": number,"producto_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "apartado_id": string,"cantidad": number,"codigo": string,"id"?: never,"nombre": string,"precio": number,"producto_id": string
+                  }
+                  Update: {
+                    "apartado_id"?: string,"cantidad"?: number,"codigo"?: string,"id"?: never,"nombre"?: string,"precio"?: number,"producto_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "apartado_items_apartado_id_fkey"
+      columns: ["apartado_id"]
+isOneToOne: false
+      referencedRelation: "apartados"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "apartado_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "productos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "apartado_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_etiquetas_pendientes"
+      referencedColumns: ["producto_id"]
+    },{
+      foreignKeyName: "apartado_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_etiquetas_todo_stock"
+      referencedColumns: ["producto_id"]
+    },{
+      foreignKeyName: "apartado_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_productos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "apartado_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_stock"
+      referencedColumns: ["producto_id"]
+    }
+                  ]
+                },"apartados": {
+                  Row: {
+                    "cerrado_en": string | null,"cerrado_por": string | null,"confirmado_en": string | null,"confirmado_por": string | null,"creado_en": string,"estado": string,"expira_en": string,"id": string,"motivo": string | null,"nombre": string,"nota": string | null,"numero": number,"origen_hash": string | null,"venta_id": string | null,"whatsapp": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cerrado_en"?: string | null,"cerrado_por"?: string | null,"confirmado_en"?: string | null,"confirmado_por"?: string | null,"creado_en"?: string,"estado"?: string,"expira_en": string,"id"?: string,"motivo"?: string | null,"nombre": string,"nota"?: string | null,"numero"?: never,"origen_hash"?: string | null,"venta_id"?: string | null,"whatsapp": string
+                  }
+                  Update: {
+                    "cerrado_en"?: string | null,"cerrado_por"?: string | null,"confirmado_en"?: string | null,"confirmado_por"?: string | null,"creado_en"?: string,"estado"?: string,"expira_en"?: string,"id"?: string,"motivo"?: string | null,"nombre"?: string,"nota"?: string | null,"numero"?: never,"origen_hash"?: string | null,"venta_id"?: string | null,"whatsapp"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "apartados_cerrado_por_fkey"
+      columns: ["cerrado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "apartados_confirmado_por_fkey"
+      columns: ["confirmado_por"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "apartados_venta_id_fkey"
+      columns: ["venta_id"]
+isOneToOne: false
+      referencedRelation: "ventas"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"categorias": {
                   Row: {
                     "activa": boolean,"es_grupal_default": boolean,"es_joyeria": boolean,"nombre": string,"orden": number,"prefijo": string
                   }
@@ -342,6 +424,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "ventas_apartado_fk"
+      columns: ["apartado_id"]
+isOneToOne: false
+      referencedRelation: "apartados"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "ventas_importacion_fk"
       columns: ["importacion_id"]
 isOneToOne: false
@@ -471,11 +559,31 @@ isOneToOne: false
 "anular_venta":
 { Args: { "p_motivo"?: string,"p_venta_id": string }; Returns: Json
                            },
+"apartado_vigente":
+{ Args: { "p_estado": string,"p_expira": string }; Returns: boolean
+                           },
+"catalogo_producto":
+{ Args: { "p_codigo": string }; Returns: Json
+                           },
+"catalogo_productos":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "categoria": string,"categoria_nombre": string,"codigo": string,"color": string,"descripcion": string,"disponible": number,"es_grupal": boolean,"fotos": (string)[],"hecha_a_mano": boolean,"ingreso": string,"material": string,"modelo": string,"modelo_slug": string,"nombre": string,"piedra_nombre": string,"precio": number,"tipo_piedra": string
+            }[]
+                           },
+"catalogo_tienda":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "cerrar_caja":
 { Args: { "p_dia"?: string,"p_efectivo_contado"?: number,"p_fondo_inicial"?: number,"p_nota"?: string }; Returns: Json
                            },
 "config_texto":
 { Args: { "p_clave": string }; Returns: string
+                           },
+"confirmar_apartado":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"crear_apartado":
+{ Args: { "p_items": Json,"p_nombre": string,"p_nota"?: string,"p_whatsapp": string }; Returns: Json
                            },
 "dia_sv":
 { Args: { "p_instante": string }; Returns: string
@@ -507,6 +615,9 @@ isOneToOne: false
 "importar_inventario":
 { Args: { "p_archivo_hash": string,"p_archivo_nombre": string,"p_productos": Json,"p_reporte"?: Json,"p_ventas"?: Json }; Returns: Json
                            },
+"liberar_apartado":
+{ Args: { "p_id": string,"p_motivo"?: string }; Returns: undefined
+                           },
 "marcar_etiquetas_impresas":
 { Args: { "p_producto_ids": (string)[] }; Returns: number
                            },
@@ -536,6 +647,9 @@ isOneToOne: false
                            },
 "stock_fisico":
 { Args: { "p_producto_id": string }; Returns: number
+                           },
+"vender_apartado":
+{ Args: { "p_apartado_id": string,"p_descuento_tipo"?: string,"p_descuento_valor"?: number,"p_metodo_pago": string,"p_monto_recibido"?: number,"p_nota"?: string,"p_venta_id": string }; Returns: Json
                            },
 "venta_resumen":
 { Args: { "p_venta_id": string }; Returns: Json

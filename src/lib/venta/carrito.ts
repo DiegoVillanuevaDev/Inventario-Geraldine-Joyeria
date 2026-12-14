@@ -12,6 +12,8 @@ export type ProductoVenta = {
   /** Stand: una sola etiqueta QR para todo el grupo; cada escaneo = 1 pieza. */
   es_grupal: boolean;
   disponible: number;
+  /** Piezas apartadas desde la web (ya restadas de disponible). */
+  reservado?: number;
   estado: "activo" | "archivado";
   foto_principal: string | null;
   categoria_nombre: string | null;

@@ -88,6 +88,15 @@ de 30, hoja mini de 80 o impresora térmica. Imprimir a **tamaño real (100 %)**
 cuando salgan bien, "Sí, ya están pegadas" las quita de pendientes. Detalle en
 [docs/ARQUITECTURA.md §10](docs/ARQUITECTURA.md).
 
+## Catálogo en línea y apartados
+
+La página principal del sitio es el **catálogo público**: solo piezas con stock
+y foto pública, agrupadas por modelo, con filtros y botón **Pedir por
+WhatsApp**. Las clientas pueden **apartar** hasta 3 piezas: quedan reservadas
+24 horas y aparecen en el panel en **Apartados de la web**, donde se cobran,
+confirman o liberan. El cartel con QR para la vitrina sale en **Etiquetas**.
+Detalle en [docs/ARQUITECTURA.md §13](docs/ARQUITECTURA.md).
+
 ## Exportar y respaldos
 
 **Exportar y respaldos** baja a Excel (o CSV) el inventario, las ventas y los
@@ -116,7 +125,7 @@ códigos existentes se omiten y las fotos ya subidas se saltan. Detalle en
 
 Supabase (base) + Netlify (app), paso a paso en **[docs/PUBLICAR.md](docs/PUBLICAR.md)**.
 Cada `git push` a `main` publica solo; las migraciones nuevas se suben antes con
-`npx supabase db push`.
+`npx supabase db push --remote`.
 
 ## Scripts
 
@@ -138,7 +147,7 @@ Cada `git push` a `main` publica solo; las migraciones nuevas se suben antes con
 ## Estructura
 
 ```
-src/app/            Next.js: panel (PWA) y, en fase 2, catálogo público
+src/app/            Next.js: catálogo público (raíz, `(tienda)/`) y panel (PWA, `panel/`)
 src/lib/            Lógica pura reutilizable (códigos, dinero, importador…)
 netlify/functions/  Funciones programadas (respaldo diario)
 supabase/
@@ -156,8 +165,9 @@ docs/               Arquitectura y decisiones
 - **Stock** = suma de movimientos de inventario. Nunca se edita un número.
 - **Stand** (`es_grupal`): un código para una línea de piezas al mismo precio;
   una sola etiqueta grande con QR; cada escaneo vende 1 pieza del grupo.
-- **Web**: un producto se publica si está activo, tiene stock y al menos una
-  foto marcada como pública.
+- **Web**: un producto se publica si está activo, tiene stock disponible (sin
+  contar lo apartado) y al menos una foto marcada como pública.
+- **Apartado**: reserva, no movimiento. Baja lo disponible, no el stock físico.
 - Se puede vender aunque el sistema marque stock 0: la venta queda señalada para
   revisar el conteo.
 

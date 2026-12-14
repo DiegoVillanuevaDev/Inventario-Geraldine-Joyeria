@@ -7,7 +7,7 @@ import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion"
 import type { ProductoVenta } from "@/lib/venta/carrito";
 import type { DatosTienda } from "@/lib/venta/recibo";
 
-const COLUMNAS = "id, codigo, nombre, precio_venta, es_grupal, disponible, estado, foto_principal, categoria_nombre, modelo_nombre";
+const COLUMNAS = "id, codigo, nombre, precio_venta, es_grupal, disponible, reservado, estado, foto_principal, categoria_nombre, modelo_nombre";
 
 type FilaProducto = {
   id: string | null;
@@ -16,6 +16,7 @@ type FilaProducto = {
   precio_venta: number | string | null;
   es_grupal: boolean | null;
   disponible: number | null;
+  reservado: number | null;
   estado: string | null;
   foto_principal: string | null;
   categoria_nombre: string | null;
@@ -30,6 +31,7 @@ function aProducto(f: FilaProducto): ProductoVenta {
     precio_venta: Number(f.precio_venta ?? 0),
     es_grupal: Boolean(f.es_grupal),
     disponible: f.disponible ?? 0,
+    reservado: f.reservado ?? 0,
     estado: f.estado === "archivado" ? "archivado" : "activo",
     foto_principal: f.foto_principal,
     categoria_nombre: f.categoria_nombre,
@@ -108,14 +110,14 @@ export function useTienda(): DatosTienda {
     supabaseNavegador()
       .from("configuracion")
       .select("clave, valor")
-      .in("clave", ["tienda_nombre", "instagram", "whatsapp"])
+      .in("clave", ["tienda_nombre", "tienda_instagram", "tienda_whatsapp"])
       .then(({ data }) => {
         if (!data) return;
         const v = Object.fromEntries(data.map((c) => [c.clave, typeof c.valor === "string" ? c.valor : null]));
         setTienda((t) => ({
           nombre: v.tienda_nombre ?? t.nombre,
-          instagram: v.instagram ?? t.instagram,
-          whatsapp: v.whatsapp ?? null,
+          instagram: v.tienda_instagram ? `@${v.tienda_instagram.replace(/^@/, "")}` : t.instagram,
+          whatsapp: v.tienda_whatsapp ?? null,
         }));
       });
   }, []);

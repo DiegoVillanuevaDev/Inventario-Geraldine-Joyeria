@@ -11,8 +11,26 @@ if (process.env.NETLIFY === "true") {
   }
 }
 
+const supabaseUrl = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321");
+const supabaseLocal = /^(127\.0\.0\.1|localhost)$/.test(supabaseUrl.hostname);
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  images: {
+    // Fotos del catálogo: solo del bucket público "catalogo" de nuestro Supabase.
+    remotePatterns: [
+      {
+        protocol: supabaseUrl.protocol.replace(":", "") as "http" | "https",
+        hostname: supabaseUrl.hostname,
+        port: supabaseUrl.port,
+        pathname: "/storage/v1/object/public/catalogo/**",
+      },
+    ],
+    qualities: [70, 80],
+    // Solo en desarrollo: la base local vive en 127.0.0.1.
+    dangerouslyAllowLocalIP: supabaseLocal,
+    minimumCacheTTL: 60 * 60 * 24 * 7,
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {
@@ -21,12 +39,6 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
-  },
-  async redirects() {
-    return [
-      // En la fase 2 la raíz será el catálogo público; por ahora, el panel.
-      { source: "/", destination: "/panel", permanent: false },
-    ];
   },
   async headers() {
     return [

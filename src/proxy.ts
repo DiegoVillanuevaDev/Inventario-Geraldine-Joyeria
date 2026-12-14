@@ -6,9 +6,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Solo páginas: se excluyen archivos estáticos, imágenes, íconos, el
-  // manifest y el service worker (deben cargar aunque no haya sesión).
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|sin-conexion.html|iconos/|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)",
-  ],
+  // Solo el panel y el login usan sesión. El catálogo público no pasa por aquí
+  // (más rápido y cacheable).
+  matcher: ["/panel/:path*", "/login"],
 };

@@ -8,7 +8,7 @@ cambia, se actualiza aquí en el mismo commit.
 | Tema | Decisión | Por qué |
 |---|---|---|
 | Backend | **Supabase** (Postgres + Auth + Storage) | Sin servidor que mantener ni "cold start" en el POS; auth y fotos incluidos; es Postgres estándar (poco lock-in). |
-| App | **Next.js** (App Router, TypeScript) | Una sola app: panel PWA (`/panel`) y, en fase 2, catálogo público con SSR para SEO y vista previa de links (`/p/CODIGO`). |
+| App | **Next.js** (App Router, TypeScript) | Una sola app: panel PWA (`/panel`) y catálogo público en la raíz (`/`, `/p/CODIGO`) prerenderizado para SEO y vista previa de links. |
 | Hosting | **Netlify** (plan gratis) | Vercel Hobby no permite uso comercial. |
 | Dispositivo | Tablet **Samsung (Android) + Chrome** | Cámara con `BarcodeDetector` nativo; PWA instalable. |
 | Offline | **No** en fase 1 | Aviso claro de "sin conexión". Las ventas son idempotentes (id generado en la tablet) para tolerar reintentos. |
@@ -26,7 +26,7 @@ cambia, se actualiza aquí en el mismo commit.
    `cerrar_caja`). Si se cae el wifi a la mitad, no queda nada a medias.
 3. **Nada se borra**: productos se archivan; ventas se anulan; códigos nunca se reutilizan.
 4. **Snapshots**: cada línea de venta guarda código, nombre, precio y costo del momento.
-5. **Apartados no son movimientos** (fase 2): la pieza sigue en la vitrina;
+5. **Apartados no son movimientos**: la pieza sigue en la vitrina;
    restan del stock *disponible* (`v_stock.reservado`), no del físico.
 6. **Vender sin stock en sistema se permite** con aviso: la venta queda marcada
    `stock_insuficiente` y el stock negativo se ve en `v_productos.stock_negativo`.
@@ -104,8 +104,7 @@ La columna "Etiqueta" del .xlsx manda sobre el default de la categoría.
 - Fotos: ver sección 4.
 
 ### Fases futuras (diseñadas, se crean en su fase)
-- **F2** `apartados`, `apartado_items` (estado, `expira_at`, anticipo) →
-  `v_stock.reservado`. Catálogo público con permisos explícitos para `anon`.
+- **F2** ✅ hecha: ver §13 (sin anticipo por ahora).
 - **F3** sin tablas nuevas (todo sale de ventas/items/movimientos);
   `notificaciones_enviadas` para no repetir avisos.
 - **F4** `clientes`, `cliente_intereses`, `encargos` + `encargo_pagos`,
@@ -308,4 +307,61 @@ Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 7. ✅ Productos (crear/editar/archivar, fotos) e inventario (entradas, ajustes, historial).
 8. **Prueba real en el local.**
 9. ✅ Etiquetas PDF (carta + térmica) y exportación .xlsx/CSV + respaldo diario.
-10. Deploy a Netlify + Supabase producción — preparado (`netlify.toml`, scripts de usuarios y respaldo, guía en [PUBLICAR.md](PUBLICAR.md)); falta hacerlo con las cuentas.
+10. ✅ Deploy a Netlify + Supabase producción (guía en [PUBLICAR.md](PUBLICAR.md)).
+
+## 13. Fase 2: catálogo público y apartados
+
+**Dónde:** el catálogo vive en la raíz (`/`) y cada pieza en `/p/CODIGO` (el QR
+de la etiqueta y el de la vitrina llevan ahí). El panel sigue en `/panel`; el
+proxy de sesión solo corre en `/panel` y `/login`.
+
+**Qué se publica:** producto `activo`, con stock **disponible** > 0 y al menos
+una foto pública ya copiada al bucket `catalogo`. La descripción solo sale si
+está `aprobada`. Nunca salen costos, proveedores ni notas.
+
+**Cómo lee la web:** el visitante (`anon`) no puede leer ninguna tabla. Solo
+puede llamar cuatro funciones `SECURITY DEFINER`: `catalogo_tienda`,
+`catalogo_productos`, `catalogo_producto(codigo)` y `crear_apartado`. Las
+páginas las llaman en el servidor con `'use cache'` (`cacheLife("minutes")`):
+se regeneran cada minuto, así que un cambio de precio o de foto tarda ~1 min en
+verse. Las ~240 fichas se prerenderizan en el build (`generateStaticParams`);
+las demás se generan al primer visitante. `disponible` se muestra con tope 10.
+
+**Agrupar por Modelo:** las variantes de un mismo `modelo` son una sola tarjeta
+("Desde $X", "3 opciones"); en la ficha se eligen por foto y color.
+
+**Filtros:** categoría, precio (rangos), piedra natural / circonia, hecho a
+mano, búsqueda sin acentos y orden. Todo en el navegador sobre la lista ya
+cargada; los filtros quedan en la URL (`?cat=ARE&piedra=natural`) para
+compartirlos.
+
+**Pedir por WhatsApp:** `wa.me/<tienda_whatsapp>` con nombre, código, precio y
+el enlace de la pieza.
+
+**Vista previa al compartir:** `opengraph-image` arma un JPEG 1200×630 (foto +
+nombre + precio). Satori no dibuja WebP: la foto se convierte con `sharp`.
+También hay `robots.txt`, `sitemap.xml` y datos estructurados `Product`.
+
+### Apartados
+
+- La clienta junta hasta **3 piezas** en "Mi apartado" (se guarda en su
+  navegador), pone nombre y WhatsApp y toca **Apartar**. `crear_apartado`
+  bloquea los productos, vuelve a comprobar lo disponible y reserva **al
+  instante** por `configuracion.horas_apartado` (24 h).
+- Límites contra bromas: 1 apartado vigente por número, 3 por hora por conexión
+  (hash de la IP, no la IP) y 40 por hora en total.
+- Estados: `pendiente` (vence solo) → `confirmado` (la dueña ya habló con la
+  clienta; no vence) → `vendido` | `liberado`. "Vencido" no se guarda: es un
+  pendiente con `expira_en` pasado y deja de reservar en ese instante (no hace
+  falta cron).
+- `v_stock.reservado` = piezas de apartados vigentes; `disponible = físico −
+  reservado`. El POS muestra "Apartada" y avisa si se vende una pieza apartada
+  a otra persona (se permite, como el resto de avisos de stock).
+- **Panel → Apartados de la web** (también en el inicio): Activos / Vencidos /
+  Historial; Cobrar (la pantalla de cobro de siempre → `vender_apartado`, que
+  usa `registrar_venta` con precios vigentes, canal `web`, origen `apartado` y
+  `ventas.apartado_id`), Confirmar, Liberar y "Liberar todos" los vencidos.
+- La ficha del apartado avisa si el precio cambió desde que se apartó.
+
+**QR de la vitrina:** Etiquetas → "QR del catálogo para la vitrina": PDF con un
+cartel carta y una hoja de 4 tarjetas, con el QR a `NEXT_PUBLIC_SITE_URL`.

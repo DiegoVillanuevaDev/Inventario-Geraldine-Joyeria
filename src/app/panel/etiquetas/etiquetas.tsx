@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, ChevronLeft, Download, ImageOff, Plus, Printer, Search, X } from "lucide-react";
+import { CheckCircle2, ChevronLeft, Download, ImageOff, Plus, Printer, QrCode, Search, X } from "lucide-react";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { HOJAS, contar, planificar, type Formato, type ItemEtiqueta } from "@/lib/etiquetas/formatos";
 import { formatearDolares, hoySV } from "@/lib/formato";
@@ -407,7 +407,58 @@ function Etiquetas() {
           )}
         </section>
       )}
+
+      <CartelVitrina />
     </div>
+  );
+}
+
+/** Cartel con QR al catálogo web, para la vitrina y el mostrador. */
+function CartelVitrina() {
+  const [creando, setCreando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function descargar() {
+    setCreando(true);
+    setError(null);
+    try {
+      const { data } = await supabaseNavegador().from("configuracion").select("clave, valor").in("clave", ["tienda_nombre", "tienda_lema", "horas_apartado"]);
+      const v = Object.fromEntries((data ?? []).map((c) => [c.clave, c.valor]));
+      const { pdfVitrina } = await import("@/lib/etiquetas/vitrina");
+      const bytes = await pdfVitrina({
+        url: process.env.NEXT_PUBLIC_SITE_URL || window.location.origin,
+        tienda: typeof v.tienda_nombre === "string" ? v.tienda_nombre : "Gery Collection",
+        lema: typeof v.tienda_lema === "string" ? v.tienda_lema : "Elegancia en cada Detalle",
+        horas: Number(v.horas_apartado) || 24,
+      });
+      const enlace = document.createElement("a");
+      enlace.href = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" }));
+      enlace.download = "qr-catalogo.pdf";
+      enlace.click();
+    } catch {
+      setError("No se pudo crear el PDF.");
+    } finally {
+      setCreando(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-wrap items-center gap-4 rounded-3xl border border-borde bg-superficie p-5">
+      <QrCode aria-hidden className="size-12 shrink-0 text-oro" strokeWidth={1.5} />
+      <div className="min-w-48 flex-1">
+        <h2 className="font-marca text-2xl font-semibold text-cafe">QR del catálogo para la vitrina</h2>
+        <p className="text-tinta-suave">Una hoja carta para la vitrina y otra con 4 tarjetas para el mostrador. Lleva a la tienda en línea.</p>
+        {error && <p className="text-peligro">{error}</p>}
+      </div>
+      <button
+        type="button"
+        onClick={() => void descargar()}
+        disabled={creando}
+        className="flex min-h-14 items-center gap-2 rounded-2xl border border-oro px-5 text-lg font-semibold text-cafe active:bg-oro-claro disabled:opacity-50"
+      >
+        <Download aria-hidden className="size-6" /> {creando ? "Creando…" : "Descargar PDF"}
+      </button>
+    </section>
   );
 }
 
