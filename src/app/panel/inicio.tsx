@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChartColumn, ChevronRight, FileSpreadsheet, Gem, ScanLine, Wallet, type LucideIcon } from "lucide-react";
+import { ChartColumn, ChevronRight, DatabaseBackup, FileSpreadsheet, Gem, ScanLine, Tag, Wallet, type LucideIcon } from "lucide-react";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { formatearDolares, formatearFechaLarga, saludo } from "@/lib/formato";
@@ -87,14 +87,25 @@ export function Inicio() {
       )}
 
       {perfil.esGestor && (
-        <Link
-          href="/panel/importar"
-          className="flex items-center gap-2 self-center rounded-xl px-4 py-3 text-lg text-tinta-suave underline-offset-4 hover:underline"
-        >
-          <FileSpreadsheet aria-hidden className="size-5" /> Importar inventario desde Excel
-        </Link>
+        <nav aria-label="Más" className="grid gap-3 sm:grid-cols-3">
+          <EnlaceSecundario href="/panel/etiquetas" icono={Tag} titulo="Etiquetas" detalle="Imprimir con QR" />
+          <EnlaceSecundario href="/panel/exportar" icono={DatabaseBackup} titulo="Exportar y respaldos" detalle="Bajar todo a Excel" />
+          <EnlaceSecundario href="/panel/importar" icono={FileSpreadsheet} titulo="Importar" detalle="Inventario desde Excel" />
+        </nav>
       )}
     </div>
+  );
+}
+
+function EnlaceSecundario({ href, icono: Icono, titulo, detalle }: { href: string; icono: LucideIcon; titulo: string; detalle: string }) {
+  return (
+    <Link href={href} className="flex min-h-16 items-center gap-3 rounded-2xl border border-borde bg-superficie px-4 py-3 text-cafe active:bg-oro-claro">
+      <Icono aria-hidden className="size-7 shrink-0 text-oro" strokeWidth={1.5} />
+      <span>
+        <span className="block text-lg font-semibold">{titulo}</span>
+        <span className="text-tinta-suave">{detalle}</span>
+      </span>
+    </Link>
   );
 }
 

@@ -91,7 +91,7 @@ perfiles (1:1 auth.users, rol)   configuracion (clave/valor)
 | Por defecto | Aretes, sets, carteras, ropa, perfumes | Anillos, argollas, pulseras, brazaletes, cadenas, collares, accesorios |
 | Etiqueta con QR | Una por pieza | Una grande para el exhibidor |
 | Modo "todo el stock" | Una por pieza en stock | Una sola por código |
-| Entradas nuevas | Generan etiquetas pendientes | Solo suman stock (opcional: mini sin QR) |
+| Entradas nuevas | Generan etiquetas pendientes | Solo suman stock (la etiqueta se imprime desde Elegir) |
 | En el POS | Escanear = 1 pieza | Escanear el QR del stand = 1 pieza del grupo |
 
 La columna "Etiqueta" del .xlsx manda sobre el default de la categoría.
@@ -263,7 +263,39 @@ Solo dueña/admin. Todo sale de `resumen_negocio(desde, hasta)` en una consulta.
 Datos de prueba solo locales: `npm run demo:ventas` crea ~4 meses de ventas
 "[demo]" y `npm run demo:borrar` las quita y restaura todo.
 
-## 10. Plan de la fase 1
+## 10. Etiquetas (`/panel/etiquetas`)
+
+Solo dueña/admin. El PDF se arma en la tablet (pdf-lib, se carga solo al
+crearlo); el QR va dibujado en vectores y contiene **solo el código**.
+
+- **Qué imprimir:** *Pendientes* (entradas sin etiqueta, `v_etiquetas_pendientes`),
+  *Todo el stock* (una por pieza y una por stand) o *Elegir* (buscar y poner
+  cantidades; la ficha del producto abre esta pantalla con el producto puesto).
+- **Formatos:** hoja carta de 30 (2⅝ × 1″, tipo Avery 5160), hoja de 80 mini
+  (1¾ × ½″, solo código y precio) y térmica de cualquier tamaño (una por
+  página). En carta, los stands salen en su propia hoja de 10 (4 × 2″).
+  Se puede **saltar** las ya usadas de una hoja empezada y poner **bordes** para
+  probar en papel normal. Se imprime a tamaño real (100 %).
+- **Marcar como impresas** (`marcar_etiquetas_impresas`) solo después de que
+  salieron bien: llena `etiquetas_impresas_en` de las entradas pendientes.
+- Lógica en `src/lib/etiquetas/` (reparto en páginas, QR y PDF, con tests; el
+  test lee el QR de vuelta con jsQR).
+
+## 11. Exportar y respaldos (`/panel/exportar`)
+
+- **Bajar a Excel o CSV:** inventario (hoy), ventas (una hoja por venta y otra
+  por producto vendido, con ganancia) y movimientos, del mes elegido o de todo
+  el historial. Fechas con la hora de El Salvador y montos con formato $.
+- **Respaldo completo:** todas las tablas tal cual, una hoja por tabla
+  (`src/lib/respaldo/`). Se puede bajar en cualquier momento.
+- **Respaldo diario:** función programada de Netlify
+  (`netlify/functions/respaldo-diario.mts`, 1 a. m. de El Salvador) con la
+  llave secreta; lo sube al bucket privado `respaldos` y guarda 90 días. La
+  dueña/admin los ve y descarga desde la pantalla. `npm run respaldo` corre lo
+  mismo a mano (local o contra producción según `.env.local`).
+- Las fotos no van en el respaldo (siguen en Storage).
+
+## 12. Plan de la fase 1
 
 Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 
@@ -275,5 +307,5 @@ Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 6. ✅ Cierre de caja.
 7. ✅ Productos (crear/editar/archivar, fotos) e inventario (entradas, ajustes, historial).
 8. **Prueba real en el local.**
-9. Etiquetas PDF (carta + térmica) y exportación .xlsx/CSV + respaldo diario.
+9. ✅ Etiquetas PDF (carta + térmica) y exportación .xlsx/CSV + respaldo diario.
 10. Deploy a Netlify + Supabase producción.

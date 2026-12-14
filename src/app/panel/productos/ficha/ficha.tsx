@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Archive, ArchiveRestore, CheckCircle2, ChevronLeft, PackagePlus, Pencil, SlidersHorizontal } from "lucide-react";
+import { Archive, ArchiveRestore, CheckCircle2, ChevronLeft, PackagePlus, Pencil, SlidersHorizontal, Tag } from "lucide-react";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import type { FotoProducto } from "@/lib/fotos/imagen";
 import { formatearDia, formatearDolares, formatearHora, hoySV } from "@/lib/formato";
@@ -254,6 +254,15 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
                 Editar
               </BotonAccion>
             </div>
+          )}
+
+          {esGestor && !archivado && (
+            <Link
+              href={`/panel/etiquetas?codigo=${encodeURIComponent(producto.codigo)}`}
+              className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-borde bg-superficie text-lg active:bg-oro-claro"
+            >
+              <Tag aria-hidden className="size-6 text-oro" /> {producto.es_grupal ? "Imprimir etiqueta del stand" : "Imprimir etiquetas"}
+            </Link>
           )}
 
           <dl className="divide-y divide-borde rounded-2xl border border-borde bg-superficie px-4">

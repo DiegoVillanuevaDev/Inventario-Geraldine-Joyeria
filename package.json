@@ -17,6 +17,7 @@
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
     "check": "npm run lint && npm run typecheck && npm test",
     "importar:revisar": "tsx scripts/revisar-excel.mts",
+    "respaldo": "tsx scripts/respaldo.mts",
     "demo:ventas": "docker exec -i supabase_db_gery-collection psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < scripts/dev/demo-ventas.sql",
     "demo:borrar": "docker exec -i supabase_db_gery-collection psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < scripts/dev/borrar-demo-ventas.sql"
   },
@@ -27,6 +28,8 @@
     "jszip": "^3.10.2",
     "lucide-react": "^1.91.0",
     "next": "16.5.1",
+    "pdf-lib": "^1.17.1",
+    "qrcode-generator": "^1.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",

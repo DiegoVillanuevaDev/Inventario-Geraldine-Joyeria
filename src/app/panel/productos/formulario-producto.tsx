@@ -284,7 +284,7 @@ export function Contador({ valor, alCambiar, error, minimo = 0 }: { valor: strin
         inputMode="numeric"
         value={valor}
         onChange={(e) => alCambiar(e.target.value.replace(/[^\d-]/g, ""))}
-        className={`${clasesInput(error)} w-24 text-center`}
+        className={`${clasesInput(error).replace("w-full", "w-20")} text-center`}
       />
       <button
         type="button"

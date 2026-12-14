@@ -79,6 +79,23 @@ lo más vendido con su foto, qué reponer y cuánto pedir, lo que está estancad
 qué días y horas se vende más, la meta del mes y consejos de qué hacer. Se
 puede compartir por WhatsApp. Detalle en [docs/ARQUITECTURA.md §9](docs/ARQUITECTURA.md).
 
+## Etiquetas
+
+**Etiquetas** (desde el inicio, o "Imprimir etiquetas" en la ficha) arma un PDF
+con QR, código, nombre y precio: las **pendientes** (lo que entró sin
+etiqueta), **todo el stock** (para la primera vez) o las que elijas. Hoja carta
+de 30, hoja mini de 80 o impresora térmica. Imprimir a **tamaño real (100 %)**;
+cuando salgan bien, "Sí, ya están pegadas" las quita de pendientes. Detalle en
+[docs/ARQUITECTURA.md §10](docs/ARQUITECTURA.md).
+
+## Exportar y respaldos
+
+**Exportar y respaldos** baja a Excel (o CSV) el inventario, las ventas y los
+movimientos del mes o de todo el historial, y un **respaldo completo** de toda
+la información. Publicada la app, se guarda solo un respaldo cada noche
+(90 días) que se descarga desde la misma pantalla. Detalle en
+[docs/ARQUITECTURA.md §11](docs/ARQUITECTURA.md).
+
 ## Cerrar la caja
 
 **Caja** muestra lo vendido en el día por método de pago. Para cuadrar: fondo
@@ -106,6 +123,7 @@ códigos existentes se omiten y las fotos ya subidas se saltan. Detalle en
 | `npm run db:reset` | Recrea la base local con migraciones + seed |
 | `npm run db:types` | Genera los tipos TS del esquema (`src/lib/supabase/database.types.ts`) |
 | `npm run importar:revisar -- <archivo.xlsx> [fotos.zip]` | Revisa el Excel (y el zip) sin importar nada |
+| `npm run respaldo` | Hace el respaldo diario a mano y lo sube al bucket `respaldos` (usa `.env.local`) |
 | `node scripts/generar-iconos.mjs` | Regenera los íconos de la app |
 | `npm run demo:ventas` | **Solo local:** crea ~4 meses de ventas de prueba "[demo]" para ver el Resumen |
 | `npm run demo:borrar` | **Solo local:** borra las ventas "[demo]" y deja el stock como estaba |
@@ -115,6 +133,7 @@ códigos existentes se omiten y las fotos ya subidas se saltan. Detalle en
 ```
 src/app/            Next.js: panel (PWA) y, en fase 2, catálogo público
 src/lib/            Lógica pura reutilizable (códigos, dinero, importador…)
+netlify/functions/  Funciones programadas (respaldo diario)
 supabase/
   migrations/       Esquema versionado (SQL)
   seed.sql          Datos de prueba para desarrollo
