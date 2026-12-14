@@ -190,7 +190,22 @@ Para revisar un Excel sin importar nada:
 - **Ventas del día** (`/panel/ventas`): lista por día, detalle, reenviar recibo
   y anular con motivo (solo dueña/admin; las piezas vuelven al stock).
 
-## 7. Plan de la fase 1
+## 7. Caja (`/panel/caja`)
+
+- **Resumen en vivo** del día (`resumen_caja`): total, número de ventas,
+  promedio, anuladas y totales por método. Las ventas importadas no cuentan.
+- **Cuadre de efectivo:** fondo inicial (opcional) + ventas en efectivo =
+  "debe haber". El contado es opcional: se escribe el total o se cuenta por
+  billete y moneda (suma en centavos enteros). Muestra "Cuadra", "Sobran" o
+  "Faltan".
+- **Cerrar** (solo dueña/admin) guarda una foto del resumen en `cierres_caja`.
+  Se puede **volver a cerrar** el mismo día: cada cierre es una fila nueva, el
+  vigente es el más reciente y nada se sobrescribe. Si hubo ventas o
+  anulaciones después del último cierre, la pantalla avisa.
+- Navegación por días (`?dia=YYYY-MM-DD`, también en Ventas) y resumen del
+  cierre por WhatsApp.
+
+## 8. Plan de la fase 1
 
 Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 
@@ -199,7 +214,7 @@ Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 3. ✅ Login + panel + PWA + inicio con 3 botones.
 4. ✅ Importador .xlsx + fotos del .zip (con reporte de errores).
 5. ✅ POS: búsqueda, carrito, cobro, recibo WhatsApp, anular; escáner cámara y USB.
-6. Cierre de caja.
+6. ✅ Cierre de caja.
 7. Productos (crear/editar/archivar, fotos) e inventario (entradas, ajustes, historial).
 8. **Prueba real en el local.**
 9. Etiquetas PDF (carta + térmica) y exportación .xlsx/CSV + respaldo diario.

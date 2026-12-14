@@ -64,6 +64,13 @@ Se puede mandar el recibo por WhatsApp. Si se va el internet, el carrito no se
 pierde y **Reintentar** no duplica la venta. Las ventas del día (y anularlas)
 están en **Ventas de hoy**. Detalle en [docs/ARQUITECTURA.md §6](docs/ARQUITECTURA.md).
 
+## Cerrar la caja
+
+**Caja** muestra lo vendido en el día por método de pago. Para cuadrar: fondo
+inicial (opcional) y lo contado (total o por billete); dice si cuadra, sobra o
+falta. **Cerrar caja** lo guarda; si después hubo más ventas, se vuelve a
+cerrar y queda el historial. Detalle en [docs/ARQUITECTURA.md §7](docs/ARQUITECTURA.md).
+
 ## Importar el inventario
 
 En la PC, entrar como dueña/admin → **Importar inventario desde Excel** (abajo
