@@ -17,7 +17,7 @@ import {
   type ResumenCaja,
 } from "@/lib/caja/conteo";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
-import { diaDeUrl, guardarDiaEnUrl } from "@/lib/fecha-url";
+import { guardarDiaEnUrl, useDiaDeUrl } from "@/lib/fecha-url";
 import { formatearDia, formatearDolares, formatearHora, hoySV, sumarDias } from "@/lib/formato";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { enlaceWhatsApp } from "@/lib/venta/recibo";
@@ -26,16 +26,17 @@ import { usePerfil, type Perfil } from "../sesion";
 
 export function CajaPagina() {
   const perfil = usePerfil();
+  const diaUrl = useDiaDeUrl();
   if (!perfil) return null;
-  return <Caja perfil={perfil} />;
+  return <Caja perfil={perfil} diaInicial={diaUrl} />;
 }
 
 type Datos = { resumen: ResumenCaja; cierres: CierreCaja[] };
 
-function Caja({ perfil }: { perfil: Perfil }) {
+function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | null }) {
   const hoy = hoySV();
   const tienda = useTienda();
-  const [dia, setDia] = useState(() => diaDeUrl() ?? hoy);
+  const [dia, setDia] = useState(() => diaInicial ?? hoy);
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
 

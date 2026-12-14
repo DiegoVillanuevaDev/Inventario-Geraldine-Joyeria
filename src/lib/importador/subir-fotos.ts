@@ -3,12 +3,9 @@
 import type JSZip from "jszip";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../supabase/database.types";
+import { CATALOGO, ORIGINAL, comprimir } from "../fotos/imagen";
 import type { TareaFoto } from "./fotos";
 
-/** Original guardado en el bucket privado: lado mayor y calidad WebP. */
-const ORIGINAL = { lado: 1600, calidad: 0.82 };
-/** Copia pública del catálogo (bucket "catalogo"). */
-const CATALOGO = { lado: 1200, calidad: 0.8 };
 const EN_PARALELO = 4;
 
 export type ResultadoFotos = {
@@ -16,23 +13,6 @@ export type ResultadoFotos = {
   publicadas: number;
   fallidas: { codigo: string; archivo: string; motivo: string }[];
 };
-
-type Imagen = { blob: Blob; ancho: number; alto: number };
-
-/** Redimensiona (sin agrandar) y convierte a WebP. Respeta la orientación EXIF. */
-async function comprimir(bitmap: ImageBitmap, lado: number, calidad: number): Promise<Imagen> {
-  const escala = Math.min(1, lado / Math.max(bitmap.width, bitmap.height));
-  const ancho = Math.round(bitmap.width * escala);
-  const alto = Math.round(bitmap.height * escala);
-  const lienzo = new OffscreenCanvas(ancho, alto);
-  const ctx = lienzo.getContext("2d");
-  if (!ctx) throw new Error("El navegador no puede procesar imágenes");
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bitmap, 0, 0, ancho, alto);
-  const blob = await lienzo.convertToBlob({ type: "image/webp", quality: calidad });
-  if (blob.type !== "image/webp") throw new Error("El navegador no genera WebP");
-  return { blob, ancho, alto };
-}
 
 function tipoPorExtension(nombre: string) {
   if (/\.png$/i.test(nombre)) return "image/png";

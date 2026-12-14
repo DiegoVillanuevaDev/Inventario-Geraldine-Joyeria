@@ -495,6 +495,9 @@ isOneToOne: false
 "exigir_personal":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"guardar_producto":
+{ Args: { "p_datos": Json,"p_id"?: string,"p_stock_inicial"?: number }; Returns: string
+                           },
 "hoy_sv":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -518,6 +521,9 @@ isOneToOne: false
                            },
 "siguiente_codigo":
 { Args: { "p_prefijo": string }; Returns: string
+                           },
+"slug_texto":
+{ Args: { "p": string }; Returns: string
                            },
 "stock_fisico":
 { Args: { "p_producto_id": string }; Returns: number

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Proximamente } from "@/components/proximamente";
+import { ListaProductos } from "./lista";
 
 export const metadata: Metadata = { title: "Productos" };
 
 export default function PaginaProductos() {
-  return <Proximamente titulo="Productos" detalle="Aquí vas a buscar productos y ver precios y stock. Llega en un próximo paso." />;
+  return <ListaProductos />;
 }

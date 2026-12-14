@@ -57,6 +57,10 @@ select is(
    from antes a, despues d), 6.00::numeric,
   'tarjeta $6');
 
+-- Cierres que ya había hoy en la base (p. ej. pruebas manuales en local).
+create temp table cierres_previos on commit drop as
+select count(*)::int as n from public.cierres_caja where dia = public.hoy_sv();
+
 -- Cierre con fondo de $20 y $1 de faltante.
 select public.cerrar_caja(null, 20,
   20 + (select (r -> 'totales_por_metodo' ->> 'efectivo')::numeric from despues) - 1, 'Cierre de prueba');
@@ -67,11 +71,12 @@ select is((select diferencia from public.v_cierres_vigentes where dia = public.h
 select public.cerrar_caja(null, null,
   20 + (select (r -> 'totales_por_metodo' ->> 'efectivo')::numeric from despues), 'Recuento');
 select results_eq(
-  $$select diferencia, fondo_inicial, veces_cerrado from public.v_cierres_vigentes where dia = public.hoy_sv()$$,
+  $$select diferencia, fondo_inicial, veces_cerrado - (select n from cierres_previos) from public.v_cierres_vigentes where dia = public.hoy_sv()$$,
   $$values (0.00::numeric, 20.00::numeric, 2)$$,
   'el cierre vigente es el último, conserva el fondo y cuenta 2 cierres');
 select results_eq(
-  $$select diferencia from public.cierres_caja where dia = public.hoy_sv() order by cerrado_en$$,
+  $$select diferencia from (select diferencia, cerrado_en from public.cierres_caja where dia = public.hoy_sv()
+      order by cerrado_en desc limit 2) x order by cerrado_en$$,
   $$values (-1.00::numeric), (0.00::numeric)$$,
   'el historial de cierres se conserva (no se sobrescribe)');
 

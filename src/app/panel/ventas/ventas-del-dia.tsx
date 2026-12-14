@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Ban, ChevronLeft, ChevronRight, MessageCircle, ScanLine, X } from "lucide-react";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
-import { diaDeUrl, guardarDiaEnUrl } from "@/lib/fecha-url";
+import { guardarDiaEnUrl, useDiaDeUrl } from "@/lib/fecha-url";
 import { formatearDia, formatearDolares, formatearHora, hoySV, sumarDias } from "@/lib/formato";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { enlaceWhatsApp, nombreMetodo, telefonoValido, textoRecibo, type ResumenVenta } from "@/lib/venta/recibo";
@@ -26,13 +26,14 @@ const MOTIVOS = ["Error al cobrar", "Devolución", "Cambio de pieza", "Prueba"];
 
 export function VentasDelDia() {
   const perfil = usePerfil();
+  const diaUrl = useDiaDeUrl();
   if (!perfil) return null;
-  return <Lista perfil={perfil} />;
+  return <Lista perfil={perfil} diaInicial={diaUrl} />;
 }
 
-function Lista({ perfil }: { perfil: Perfil }) {
+function Lista({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | null }) {
   const hoy = hoySV();
-  const [dia, setDia] = useState(() => diaDeUrl() ?? hoy);
+  const [dia, setDia] = useState(() => diaInicial ?? hoy);
   const [ventas, setVentas] = useState<FilaVenta[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<string | null>(null);

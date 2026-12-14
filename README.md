@@ -64,6 +64,14 @@ Se puede mandar el recibo por WhatsApp. Si se va el internet, el carrito no se
 pierde y **Reintentar** no duplica la venta. Las ventas del día (y anularlas)
 están en **Ventas de hoy**. Detalle en [docs/ARQUITECTURA.md §6](docs/ARQUITECTURA.md).
 
+## Productos e inventario
+
+**Productos** busca y filtra todo el catálogo. En la ficha de cada producto la
+dueña registra **entradas** (llegó mercadería), **ajustes** (dañada, pérdida o
+conteo), edita, archiva y maneja las **fotos** (cámara o galería, principal y
+cuáles van a la web). **Nuevo** crea un producto con el siguiente código libre
+de la categoría. Detalle en [docs/ARQUITECTURA.md §8](docs/ARQUITECTURA.md).
+
 ## Cerrar la caja
 
 **Caja** muestra lo vendido en el día por método de pago. Para cuadrar: fondo

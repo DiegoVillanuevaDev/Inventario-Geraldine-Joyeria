@@ -205,7 +205,33 @@ Para revisar un Excel sin importar nada:
 - Navegación por días (`?dia=YYYY-MM-DD`, también en Ventas) y resumen del
   cierre por WhatsApp.
 
-## 8. Plan de la fase 1
+## 8. Productos (`/panel/productos`)
+
+- **Lista** con búsqueda (código, nombre, modelo, color; sin acentos), chips por
+  categoría y filtros: activos, stock bajo, sin foto, archivados. Los filtros
+  se recuerdan al volver de una ficha. La gestora ve el valor del inventario.
+- **Ficha** (`/panel/productos/ficha?codigo=…`): fotos, precio, stock
+  disponible (y apartadas), datos, historial de stock con el saldo después de
+  cada movimiento. La empleada solo consulta; costo, margen y proveedor solo
+  los ve la gestora.
+- **Nuevo** (`/panel/productos/nuevo`): se elige la categoría, el código sale de
+  `siguiente_codigo()` y se guarda con `guardar_producto()` en una sola
+  transacción. Modelo y proveedor se escriben por nombre (se reusan o se
+  crean). Las piezas iniciales entran como movimiento `entrada` con su costo
+  (las individuales quedan pendientes de etiqueta).
+- **Editar** manda solo los campos que cambiaron. El código se bloquea si ya
+  tiene movimientos (lo impide también el trigger).
+- **Entrada** (`registrar_entrada`): piezas + costo (pasa a ser el costo del
+  producto) + nota. **Ajustar** (`ajustar_stock`): quitar o agregar con motivo,
+  o "contar" (se escribe cuántas hay y se ajusta la diferencia).
+- **Archivar/reactivar:** el producto deja de aparecer al vender y en la web;
+  su historial se conserva.
+- **Fotos:** cámara o galería, se comprimen a WebP en la tablet (original
+  1600 px en `productos`; copia 1200 px en `catalogo` si va a la web). Se elige
+  la principal, se publica o despublica (crea o borra la copia pública) y se
+  borra (fila y archivos).
+
+## 9. Plan de la fase 1
 
 Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 
@@ -215,7 +241,7 @@ Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 4. ✅ Importador .xlsx + fotos del .zip (con reporte de errores).
 5. ✅ POS: búsqueda, carrito, cobro, recibo WhatsApp, anular; escáner cámara y USB.
 6. ✅ Cierre de caja.
-7. Productos (crear/editar/archivar, fotos) e inventario (entradas, ajustes, historial).
+7. ✅ Productos (crear/editar/archivar, fotos) e inventario (entradas, ajustes, historial).
 8. **Prueba real en el local.**
 9. Etiquetas PDF (carta + térmica) y exportación .xlsx/CSV + respaldo diario.
 10. Deploy a Netlify + Supabase producción.
