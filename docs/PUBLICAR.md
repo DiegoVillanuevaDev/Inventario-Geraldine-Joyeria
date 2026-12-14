@@ -32,10 +32,18 @@ Tiempo: ~1 hora. Necesitas la computadora con este repo, Docker no hace falta.
 ## 1. Crear el proyecto en Supabase
 
 1. Entra a <https://supabase.com/dashboard> → **New project**.
-2. Nombre: `gery-collection`. Región: **East US (North Virginia)** (la más
-   cercana a El Salvador).
+2. Nombre: `gery-collection`. Región: **Americas** → *Need a specific
+   region?* → **East US (North Virginia)** (la más cercana a El Salvador).
 3. **Database password:** genera una y guárdala en tu gestor de contraseñas
    (la pide el paso 2).
+   **GitHub repository:** dejarlo vacío (las migraciones se suben con la CLI).
+   **Data access:**
+   - ✔ **Enable Data API** (la app habla con la base por ahí).
+   - ✔ **Grant API access to new tables automatically.** La migración de
+     seguridad quita después todo a `anon` y deja a `authenticated` solo lo
+     necesario; `service_role` (respaldo y script de usuarios) depende de esto.
+   - ☐ **Enable RLS on new tables automatically:** no hace falta, cada tabla
+     ya activa RLS en su migración; así producción queda igual que local.
 4. Espera a que termine de crearse (~2 min).
 
 ## 2. Subir el esquema (migraciones)
