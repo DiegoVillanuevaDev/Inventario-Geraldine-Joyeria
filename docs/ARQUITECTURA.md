@@ -1,0 +1,122 @@
+# Arquitectura — Gery Collection
+
+Decisiones aprobadas el 2026-12-13. Este documento es la referencia; si algo
+cambia, se actualiza aquí en el mismo commit.
+
+## 1. Decisiones principales
+
+| Tema | Decisión | Por qué |
+|---|---|---|
+| Backend | **Supabase** (Postgres + Auth + Storage) | Sin servidor que mantener ni "cold start" en el POS; auth y fotos incluidos; es Postgres estándar (poco lock-in). |
+| App | **Next.js** (App Router, TypeScript) | Una sola app: panel PWA (`/panel`) y, en fase 2, catálogo público con SSR para SEO y vista previa de links (`/p/CODIGO`). |
+| Hosting | **Netlify** (plan gratis) | Vercel Hobby no permite uso comercial. |
+| Dispositivo | Tablet **Samsung (Android) + Chrome** | Cámara con `BarcodeDetector` nativo; PWA instalable. |
+| Offline | **No** en fase 1 | Aviso claro de "sin conexión". Las ventas son idempotentes (id generado en la tablet) para tolerar reintentos. |
+| Desarrollo | Supabase local con Docker | `npm run db:start` / `db:reset`. |
+| QR | **Solo el código** (`ARE-001`) en todas las etiquetas | El dominio se define después; el lector también acepta URLs `/p/CODIGO`. |
+| Etiquetas | Primero **hoja carta de stickers**; térmica configurable | Aún no hay impresora. |
+| IVA | Precios = **precio final cobrado** | `iva_incluido` = 0 hasta que se defina; columnas listas para DTE. |
+
+## 2. Principios
+
+1. **Stock = suma de movimientos** (`movimientos_inventario`, solo-agregar). Un
+   error se corrige con un ajuste con motivo, nunca editando.
+2. **Todo lo que mueve stock o dinero es una función SQL transaccional**
+   (`registrar_venta`, `anular_venta`, `registrar_entrada`, `ajustar_stock`,
+   `cerrar_caja`). Si se cae el wifi a la mitad, no queda nada a medias.
+3. **Nada se borra**: productos se archivan; ventas se anulan; códigos nunca se reutilizan.
+4. **Snapshots**: cada línea de venta guarda código, nombre, precio y costo del momento.
+5. **Apartados no son movimientos** (fase 2): la pieza sigue en la vitrina;
+   restan del stock *disponible* (`v_stock.reservado`), no del físico.
+6. **Vender sin stock en sistema se permite** con aviso: la venta queda marcada
+   `stock_insuficiente` y el stock negativo se ve en `v_productos.stock_negativo`.
+
+## 3. Modelo de datos
+
+```
+categorias (prefijo PK) ─┐
+modelos ────────────────┐│
+proveedores ───────────┐││
+                       ▼▼▼
+                    productos ──< producto_fotos (publica)
+                       │
+                       ├──< movimientos_inventario >── ventas
+                       │                               │
+                       └──< venta_items >──────────────┤
+                                                       ├──< venta_pagos
+cierres_caja (1 por día)                               │
+importaciones ──< (movimientos, ventas importadas) ────┘
+perfiles (1:1 auth.users, rol)   configuracion (clave/valor)
+```
+
+### Catálogo
+- **categorias**: `prefijo` (PK: ANI, ARE, ARG, COL, CAD, BRA, PUL, SET, ROP, CAR,
+  PER, ACC), `es_joyeria`, `es_grupal_default` (stand por defecto), `stock_minimo`.
+- **productos**: `codigo` único con CHECK `^[A-Z]{3}-[0-9]{3,4}(-[A-Z]{2,3})?$`;
+  `categoria`, `numero` y `sufijo` son columnas generadas desde el código.
+  `es_grupal` (Stand), `origen`, `tipo_piedra` (ninguna/circonia/natural) +
+  `piedra_nombre`, `precio_venta`, `costo_unitario` (vigente), `stock_minimo`,
+  descripción + borrador IA, `estado` (activo/archivado).
+  El código no puede cambiar una vez que el producto tiene movimientos.
+- **producto_fotos**: `publica` (default false). Fotos con cartón de otra marca
+  quedan privadas.
+- `siguiente_codigo(prefijo)`: máximo número usado (incluye archivados, ignora sufijos) + 1.
+
+### Inventario
+- **movimientos_inventario**: `tipo` ∈ carga_inicial, entrada, venta, devolucion,
+  ajuste, anulacion; `cantidad` con signo validado por tipo; ajuste exige motivo;
+  `etiquetas_impresas_en` (solo entradas de productos individuales).
+- Vistas: `v_stock` (físico / reservado / disponible), `v_productos` (todo lo que
+  el panel necesita: stock, alertas, fotos, `visible_web`, valor, margen),
+  `v_valor_inventario`, `v_etiquetas_pendientes`.
+
+### Ventas y caja
+- **ventas**: id generado por el cliente (idempotencia), `numero` → folio
+  `V-00001`, `dia` local generado, subtotal/descuento/total, `canal`, `origen`
+  (pos/importacion/apartado/encargo), efectivo recibido y cambio,
+  `stock_insuficiente`, enganches `cliente_id`, `apartado_id`, `encargo_id`.
+- **venta_items**: snapshots + descuento prorrateado por línea (el residuo de
+  redondeo va a la última) → margen exacto por categoría.
+- **venta_pagos**: una fila por método (hoy siempre una; listo para pagos mixtos y DTE).
+- **cierres_caja**: uno por día; fondo inicial y conteo opcionales; se puede
+  volver a cerrar (actualiza). Ventas importadas no cuentan para la caja.
+
+### Etiquetas: individual vs. stand
+| | Individual (`es_grupal = false`) | Stand (`es_grupal = true`) |
+|---|---|---|
+| Por defecto | Aretes, sets, carteras, ropa, perfumes | Anillos, argollas, pulseras, brazaletes, cadenas, collares, accesorios |
+| Etiqueta con QR | Una por pieza | Una grande para el exhibidor |
+| Entradas nuevas | Generan etiquetas pendientes | Solo suman stock (opcional: mini sin QR) |
+| En el POS | Escanear = 1 pieza | Escanear el QR del stand = 1 pieza del grupo |
+
+La columna "Etiqueta" del .xlsx manda sobre el default de la categoría.
+
+### Seguridad
+- `anon`: sin acceso en fase 1. `authenticated` sin perfil activo: no ve nada.
+- `duena` / `admin`: gestionan catálogo, inventario, anulaciones y caja.
+- `empleada` (fase 4): vende, no edita catálogo ni anula.
+- Inventario, ventas y caja solo se escriben con funciones `SECURITY DEFINER`.
+- Bucket `productos` privado; en fase 2 se sirven solo fotos públicas.
+
+### Fases futuras (diseñadas, se crean en su fase)
+- **F2** `apartados`, `apartado_items` (estado, `expira_at`, anticipo) →
+  `v_stock.reservado`. Catálogo público con permisos explícitos para `anon`.
+- **F3** sin tablas nuevas (todo sale de ventas/items/movimientos);
+  `notificaciones_enviadas` para no repetir avisos.
+- **F4** `clientes`, `cliente_intereses`, `encargos` + `encargo_pagos`,
+  `lealtad_movimientos`, `documentos_dte`.
+
+## 4. Plan de la fase 1
+
+Prioridad: **importar → vender → cerrar caja**, usable en tablet.
+
+1. ✅ Base del proyecto (Next.js, Supabase local, CI, README).
+2. ✅ Esquema: migraciones, RLS, funciones, seed y tests pgTAP.
+3. Login + panel + PWA + inicio con 3 botones.
+4. Importador .xlsx (con reporte de errores).
+5. POS: búsqueda, carrito, cobro, recibo WhatsApp, anular; escáner cámara y USB.
+6. Cierre de caja.
+7. Productos (crear/editar/archivar, fotos) e inventario (entradas, ajustes, historial).
+8. **Prueba real en el local.**
+9. Etiquetas PDF (carta + térmica) y exportación .xlsx/CSV + respaldo diario.
+10. Deploy a Netlify + Supabase producción.
