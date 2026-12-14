@@ -60,16 +60,20 @@ select is(
 -- Cierre con fondo de $20 y $1 de faltante.
 select public.cerrar_caja(null, 20,
   20 + (select (r -> 'totales_por_metodo' ->> 'efectivo')::numeric from despues) - 1, 'Cierre de prueba');
-select is((select diferencia from public.cierres_caja where dia = public.hoy_sv()), -1.00::numeric,
+select is((select diferencia from public.v_cierres_vigentes where dia = public.hoy_sv()), -1.00::numeric,
   'diferencia = contado - (fondo + efectivo de ventas)');
 
--- Volver a cerrar el mismo día actualiza, no duplica.
-select public.cerrar_caja(null, 20,
-  20 + (select (r -> 'totales_por_metodo' ->> 'efectivo')::numeric from despues), null);
-select is((select diferencia from public.cierres_caja where dia = public.hoy_sv()), 0.00::numeric,
-  'recontar actualiza la diferencia');
-select is((select count(*)::int from public.cierres_caja where dia = public.hoy_sv()), 1,
-  'un solo cierre por día');
+-- Volver a cerrar el mismo día agrega un cierre nuevo (sin fondo: conserva el anterior).
+select public.cerrar_caja(null, null,
+  20 + (select (r -> 'totales_por_metodo' ->> 'efectivo')::numeric from despues), 'Recuento');
+select results_eq(
+  $$select diferencia, fondo_inicial, veces_cerrado from public.v_cierres_vigentes where dia = public.hoy_sv()$$,
+  $$values (0.00::numeric, 20.00::numeric, 2)$$,
+  'el cierre vigente es el último, conserva el fondo y cuenta 2 cierres');
+select results_eq(
+  $$select diferencia from public.cierres_caja where dia = public.hoy_sv() order by cerrado_en$$,
+  $$values (-1.00::numeric), (0.00::numeric)$$,
+  'el historial de cierres se conserva (no se sobrescribe)');
 
 select throws_ok($$select public.cerrar_caja(public.hoy_sv() + 1)$$, '22023', null, 'no se cierra un día futuro');
 

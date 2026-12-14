@@ -51,15 +51,17 @@ perfiles (1:1 auth.users, rol)   configuracion (clave/valor)
 
 ### Catálogo
 - **categorias**: `prefijo` (PK: ANI, ARE, ARG, COL, CAD, BRA, PUL, SET, ROP, CAR,
-  PER, ACC), `es_joyeria`, `es_grupal_default` (stand por defecto), `stock_minimo`.
+  PER, ACC), `es_joyeria`, `es_grupal_default` (stand por defecto).
 - **productos**: `codigo` único con CHECK `^[A-Z]{3}-[0-9]{3,4}(-[A-Z]{2,3})?$`;
   `categoria`, `numero` y `sufijo` son columnas generadas desde el código.
-  `es_grupal` (Stand), `origen`, `tipo_piedra` (ninguna/circonia/natural) +
-  `piedra_nombre`, `precio_venta`, `costo_unitario` (vigente), `stock_minimo`,
+  `es_grupal` (Stand; **por producto**, si no se indica toma el default de la
+  categoría), `origen`, `tipo_piedra` (ninguna/circonia/natural) + `piedra_nombre`
+  opcional, `precio_venta`, `costo_unitario` (vigente), `stock_minimo` (por
+  producto, default 1: alerta cuando el disponible baja de ese número),
   descripción + borrador IA, `estado` (activo/archivado).
   El código no puede cambiar una vez que el producto tiene movimientos.
 - **producto_fotos**: `publica` (default false). Fotos con cartón de otra marca
-  quedan privadas.
+  quedan privadas. `ruta_catalogo` = copia en el bucket público (ver Fotos).
 - `siguiente_codigo(prefijo)`: máximo número usado (incluye archivados, ignora sufijos) + 1.
 
 ### Inventario
@@ -68,7 +70,8 @@ perfiles (1:1 auth.users, rol)   configuracion (clave/valor)
   `etiquetas_impresas_en` (solo entradas de productos individuales).
 - Vistas: `v_stock` (físico / reservado / disponible), `v_productos` (todo lo que
   el panel necesita: stock, alertas, fotos, `visible_web`, valor, margen),
-  `v_valor_inventario`, `v_etiquetas_pendientes`.
+  `v_valor_inventario`, `v_etiquetas_pendientes`, `v_etiquetas_todo_stock`,
+  `v_fotos_por_sincronizar`.
 
 ### Ventas y caja
 - **ventas**: id generado por el cliente (idempotencia), `numero` → folio
@@ -78,14 +81,16 @@ perfiles (1:1 auth.users, rol)   configuracion (clave/valor)
 - **venta_items**: snapshots + descuento prorrateado por línea (el residuo de
   redondeo va a la última) → margen exacto por categoría.
 - **venta_pagos**: una fila por método (hoy siempre una; listo para pagos mixtos y DTE).
-- **cierres_caja**: uno por día; fondo inicial y conteo opcionales; se puede
-  volver a cerrar (actualiza). Ventas importadas no cuentan para la caja.
+- **cierres_caja**: historial; cada cierre es una fila nueva y nunca se
+  sobrescribe. `v_cierres_vigentes` = último cierre de cada día + cuántas veces
+  se cerró. Fondo inicial y conteo opcionales. Ventas importadas no cuentan.
 
 ### Etiquetas: individual vs. stand
 | | Individual (`es_grupal = false`) | Stand (`es_grupal = true`) |
 |---|---|---|
 | Por defecto | Aretes, sets, carteras, ropa, perfumes | Anillos, argollas, pulseras, brazaletes, cadenas, collares, accesorios |
 | Etiqueta con QR | Una por pieza | Una grande para el exhibidor |
+| Modo "todo el stock" | Una por pieza en stock | Una sola por código |
 | Entradas nuevas | Generan etiquetas pendientes | Solo suman stock (opcional: mini sin QR) |
 | En el POS | Escanear = 1 pieza | Escanear el QR del stand = 1 pieza del grupo |
 
@@ -96,7 +101,7 @@ La columna "Etiqueta" del .xlsx manda sobre el default de la categoría.
 - `duena` / `admin`: gestionan catálogo, inventario, anulaciones y caja.
 - `empleada` (fase 4): vende, no edita catálogo ni anula.
 - Inventario, ventas y caja solo se escriben con funciones `SECURITY DEFINER`.
-- Bucket `productos` privado; en fase 2 se sirven solo fotos públicas.
+- Fotos: ver sección 4.
 
 ### Fases futuras (diseñadas, se crean en su fase)
 - **F2** `apartados`, `apartado_items` (estado, `expira_at`, anticipo) →
@@ -106,7 +111,41 @@ La columna "Etiqueta" del .xlsx manda sobre el default de la categoría.
 - **F4** `clientes`, `cliente_intereses`, `encargos` + `encargo_pagos`,
   `lealtad_movimientos`, `documentos_dte`.
 
-## 4. Plan de la fase 1
+## 4. Fotos
+
+| Bucket | Acceso | Contenido |
+|---|---|---|
+| `productos` | Privado (solo personal) | Originales de todas las fotos, incluidas las no publicables |
+| `catalogo` | **Público** | Copia WebP optimizada solo de fotos con `publica = true`: `catalogo/<CODIGO>/<id>.webp` |
+
+**Decisión: bucket público aparte (no URLs firmadas).** Las URLs firmadas caducan:
+romperían las vistas previas que WhatsApp/Facebook guardan en caché, impiden la
+caché de CDN y obligan a firmar en cada render. Con el bucket público, el
+catálogo (fase 2) puede ser estático (ISR) y las URLs son estables. Lo que no es
+público nunca sale del bucket privado. Al marcar o desmarcar `publica`, la app
+copia o borra el archivo y actualiza `ruta_catalogo`; `v_fotos_por_sincronizar`
+lista lo que haya quedado pendiente para reintentarlo.
+
+## 5. Importación del .xlsx (hoja "Inventario", encabezados en la fila 3)
+
+| Columna | Campo |
+|---|---|
+| A Código | `productos.codigo` (validado; duplicados/vacíos → error) |
+| B Producto · C Categoría | `nombre` · se valida que coincida con el prefijo |
+| E Precio venta · F Costo unitario | `precio_venta` · `costo_unitario` |
+| D Stock actual | movimiento `carga_inicial` (se verifica = H Total ingresado − I Vendidas) |
+| L Origen | `origen` (Hecha a mano / Comprada) |
+| M Proveedor · N Fecha ingreso | `proveedor_id` (crea o reusa) · `fecha_ingreso` |
+| O Notas | `notas` |
+| P Foto | nombres de archivo separados por coma → `producto_fotos` (orden = posición) |
+| Q Descripción | `descripcion` (aprobada); si contiene "piedra natural" → `tipo_piedra = natural` |
+| R Modelo | crea o reusa `modelos` |
+| S Etiqueta | Individual → `es_grupal = false`; Stand → `true` (manda sobre la categoría) |
+| T En catálogo web | Sí → fotos `publica = true`; No → `false`; Sin foto → sin fotos; Revisar → `false` |
+
+La hoja "Ventas" se importa como ventas `origen = importacion` (hoy está vacía).
+
+## 6. Plan de la fase 1
 
 Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 

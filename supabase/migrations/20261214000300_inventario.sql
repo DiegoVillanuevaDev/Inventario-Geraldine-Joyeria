@@ -107,13 +107,9 @@ select
   s.stock_fisico,
   s.reservado,
   s.disponible,
-  coalesce(p.stock_minimo, c.stock_minimo,
-           public.config_texto('stock_minimo_default')::integer)
-                                                   as stock_minimo_efectivo,
-  (p.estado = 'activo'
-     and s.disponible < coalesce(p.stock_minimo, c.stock_minimo,
-                                 public.config_texto('stock_minimo_default')::integer))
-                                                   as stock_bajo,
+  -- Alerta cuando el disponible baja del mínimo del producto (default 1 →
+  -- avisa al agotarse).
+  (p.estado = 'activo' and s.disponible < p.stock_minimo) as stock_bajo,
   (s.stock_fisico < 0)                             as stock_negativo,
   f.fotos_total,
   f.fotos_publicas,
@@ -168,6 +164,34 @@ where m.tipo = 'entrada'
   and not p.es_grupal
   and p.estado = 'activo'
 group by p.id, p.codigo, p.nombre, p.precio_venta;
+
+-- Modo "todo el stock": stand → 1 etiqueta grande con QR por código;
+-- individual → 1 etiqueta por pieza en stock.
+create view public.v_etiquetas_todo_stock
+with (security_invoker = true) as
+select
+  p.id        as producto_id,
+  p.codigo,
+  p.nombre,
+  p.precio_venta,
+  p.es_grupal,
+  case when p.es_grupal then 'stand' else 'individual' end as formato,
+  case when p.es_grupal then 1 else s.stock_fisico end      as etiquetas
+from public.productos p
+join public.v_stock s on s.producto_id = p.id
+where p.estado = 'activo'
+  and s.stock_fisico > 0;
+
+-- Fotos cuya copia pública no coincide con `publica` (la app las corrige;
+-- sirve para reintentar si una sincronización con Storage falló).
+create view public.v_fotos_por_sincronizar
+with (security_invoker = true) as
+select
+  pf.*,
+  case when pf.publica then 'publicar' else 'despublicar' end as accion
+from public.producto_fotos pf
+where (pf.publica and pf.ruta_catalogo is null)
+   or (not pf.publica and pf.ruta_catalogo is not null);
 
 -- -----------------------------------------------------------------------------
 -- Funciones (toda escritura de inventario pasa por aquí)

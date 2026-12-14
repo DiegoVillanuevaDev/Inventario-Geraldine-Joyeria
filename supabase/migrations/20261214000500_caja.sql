@@ -3,12 +3,13 @@
 -- =============================================================================
 -- El resumen se calcula siempre en vivo desde ventas/venta_pagos. Al cerrar se
 -- guarda una foto del resumen. Se puede volver a cerrar el mismo día (p. ej. si
--- hubo ventas después del cierre o se recontó el efectivo): se actualiza.
+-- hubo ventas después del cierre o se recontó el efectivo): cada cierre es una
+-- fila nueva; el vigente es el más reciente. Nada se sobrescribe.
 -- Las ventas importadas del .xlsx histórico no cuentan para la caja.
 
 create table public.cierres_caja (
   id                 uuid primary key default gen_random_uuid(),
-  dia                date not null unique,
+  dia                date not null,
   num_ventas         integer not null,
   num_anuladas       integer not null default 0,
   total_ventas       numeric(10,2) not null,
@@ -20,13 +21,20 @@ create table public.cierres_caja (
   diferencia         numeric(10,2),            -- contado - esperado (null si no contó)
   nota               text,
   cerrado_por        uuid default auth.uid() references auth.users (id) on delete set null,
-  cerrado_en         timestamptz not null default now(),
-  actualizado_en     timestamptz not null default now()
+  -- clock_timestamp: dos cierres en la misma transacción quedan ordenados.
+  cerrado_en         timestamptz not null default clock_timestamp()
 );
 
-create trigger cierres_caja_actualizado_en
-  before update on public.cierres_caja
-  for each row execute function public.tg_actualizado_en();
+create index cierres_caja_dia_idx on public.cierres_caja (dia, cerrado_en desc);
+
+-- Cierre vigente de cada día (el más reciente) y cuántas veces se cerró.
+create view public.v_cierres_vigentes
+with (security_invoker = true) as
+select distinct on (c.dia)
+  c.*,
+  count(*) over (partition by c.dia)::integer as veces_cerrado
+from public.cierres_caja c
+order by c.dia, c.cerrado_en desc, c.id desc;
 
 -- Resumen en vivo de un día (por defecto, hoy en El Salvador).
 create or replace function public.resumen_caja(
@@ -70,7 +78,10 @@ begin
 
   v_efectivo := (v_metodos ->> 'efectivo')::numeric;
 
-  select to_jsonb(c) into v_cierre from public.cierres_caja c where c.dia = v_dia;
+  -- Cierre vigente (el más reciente) del día, si existe.
+  select to_jsonb(c) into v_cierre
+  from public.v_cierres_vigentes c
+  where c.dia = v_dia;
   v_fondo := coalesce(p_fondo_inicial, (v_cierre ->> 'fondo_inicial')::numeric, 0);
 
   return jsonb_build_object(
@@ -88,7 +99,8 @@ begin
 end;
 $$;
 
--- Cierra (o vuelve a cerrar) la caja del día.
+-- Cierra (o vuelve a cerrar) la caja del día. Cada llamada agrega un cierre
+-- nuevo; si no se indica fondo, se conserva el del cierre anterior del día.
 create or replace function public.cerrar_caja(
   p_dia              date    default null,
   p_fondo_inicial    numeric default null,
@@ -122,26 +134,13 @@ begin
     (v_res ->> 'num_anuladas')::integer,
     (v_res ->> 'total_ventas')::numeric,
     v_res -> 'totales_por_metodo',
-    p_fondo_inicial,
+    coalesce(p_fondo_inicial, (v_res -> 'cierre' ->> 'fondo_inicial')::numeric),
     (v_res ->> 'efectivo_ventas')::numeric,
     (v_res ->> 'efectivo_esperado')::numeric,
     p_efectivo_contado,
     case when p_efectivo_contado is not null
          then p_efectivo_contado - (v_res ->> 'efectivo_esperado')::numeric end,
     nullif(trim(p_nota), ''))
-  on conflict (dia) do update set
-    num_ventas         = excluded.num_ventas,
-    num_anuladas       = excluded.num_anuladas,
-    total_ventas       = excluded.total_ventas,
-    totales_por_metodo = excluded.totales_por_metodo,
-    fondo_inicial      = excluded.fondo_inicial,
-    efectivo_ventas    = excluded.efectivo_ventas,
-    efectivo_esperado  = excluded.efectivo_esperado,
-    efectivo_contado   = excluded.efectivo_contado,
-    diferencia         = excluded.diferencia,
-    nota               = excluded.nota,
-    cerrado_por        = auth.uid(),
-    cerrado_en         = now()
   returning * into v_cierre;
 
   return to_jsonb(v_cierre);

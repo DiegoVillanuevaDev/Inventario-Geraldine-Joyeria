@@ -166,7 +166,6 @@ insert into public.configuracion (clave, valor, descripcion) values
   ('tienda_instagram',       '"gerycollection.sv"',          'Usuario de Instagram/Facebook'),
   ('zona_horaria',           '"America/El_Salvador"',        'Zona horaria del negocio'),
   ('moneda',                 '"USD"',                        'Moneda'),
-  ('stock_minimo_default',   '1',                            'Stock mínimo si ni el producto ni la categoría lo definen'),
   ('dias_producto_dormido',  '60',                           'Fase 3: días sin ventas para considerar un producto dormido'),
   ('horas_apartado',         '24',                           'Fase 2: horas que dura un apartado antes de vencer'),
   ('precios_incluyen_iva',   'true',                         'Los precios guardados son el precio final cobrado'),

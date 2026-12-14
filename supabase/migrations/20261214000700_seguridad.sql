@@ -92,10 +92,17 @@ create policy fotos_editar on public.producto_fotos for update to authenticated 
 create policy fotos_borrar on public.producto_fotos for delete to authenticated using (public.es_gestor());
 
 -- -----------------------------------------------------------------------------
--- Storage: bucket privado de fotos
+-- Storage
 -- -----------------------------------------------------------------------------
--- Privado en la fase 1. En la fase 2 el catálogo servirá solo las fotos con
--- publica = true (URLs firmadas desde el servidor), nunca el bucket completo.
+-- "productos" (privado): originales de TODAS las fotos, incluidas las que no se
+--   publican (cartón de otra marca). Solo el personal las ve.
+-- "catalogo"  (público): copia optimizada (WebP) SOLO de las fotos con
+--   publica = true, en catalogo/<CODIGO>/<id-foto>.webp. Al marcar/desmarcar
+--   publica, la app copia/borra el archivo y actualiza ruta_catalogo
+--   (v_fotos_por_sincronizar detecta lo que quedó pendiente).
+-- Se eligió bucket público aparte en vez de URLs firmadas porque las URLs
+-- estables permiten caché de CDN y vistas previas de WhatsApp/Facebook que no
+-- caducan, y las páginas del catálogo pueden generarse estáticas (ISR).
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('productos', 'productos', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
@@ -117,3 +124,25 @@ create policy productos_fotos_editar on storage.objects
 create policy productos_fotos_borrar on storage.objects
   for delete to authenticated
   using (bucket_id = 'productos' and public.es_gestor());
+
+-- Bucket público del catálogo: lectura pública por URL; escritura solo gestores.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('catalogo', 'catalogo', true, 1048576, array['image/webp', 'image/jpeg'])
+on conflict (id) do nothing;
+
+create policy catalogo_fotos_ver on storage.objects
+  for select to authenticated
+  using (bucket_id = 'catalogo' and public.es_personal());
+
+create policy catalogo_fotos_subir on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'catalogo' and public.es_gestor());
+
+create policy catalogo_fotos_editar on storage.objects
+  for update to authenticated
+  using (bucket_id = 'catalogo' and public.es_gestor())
+  with check (bucket_id = 'catalogo' and public.es_gestor());
+
+create policy catalogo_fotos_borrar on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'catalogo' and public.es_gestor());

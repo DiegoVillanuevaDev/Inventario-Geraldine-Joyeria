@@ -13,8 +13,7 @@ create table public.categorias (
   -- Valor por defecto de productos.es_grupal al crear un producto. La columna
   -- "Etiqueta" del .xlsx (Individual / Stand) manda sobre este valor.
   es_grupal_default  boolean not null default false,
-  stock_minimo       integer check (stock_minimo >= 0),
-  orden              integer not null default 0,
+  orden             integer not null default 0,
   activa             boolean not null default true
 );
 
@@ -95,7 +94,9 @@ create table public.productos (
   modelo_id             uuid references public.modelos (id),
   color                 text,
   -- true = "Stand": un código para una línea de piezas al mismo precio.
-  es_grupal             boolean not null default false,
+  -- Es por producto: si no se indica, toma categorias.es_grupal_default
+  -- (trigger productos_reglas); la columna "Etiqueta" del .xlsx manda.
+  es_grupal             boolean not null,
   origen                text check (origen in ('hecha_a_mano', 'comprada')),
   proveedor_id          uuid references public.proveedores (id),
   material              text,
@@ -105,7 +106,8 @@ create table public.productos (
 
   precio_venta          numeric(10,2) not null check (precio_venta >= 0),
   costo_unitario        numeric(10,2) check (costo_unitario >= 0),
-  stock_minimo          integer check (stock_minimo >= 0),
+  -- Alerta de stock bajo cuando el disponible baja de este número.
+  stock_minimo          integer not null default 1 check (stock_minimo >= 0),
 
   descripcion           text,
   descripcion_borrador  text,
@@ -120,11 +122,11 @@ create table public.productos (
   creado_en             timestamptz not null default now(),
   creado_por            uuid default auth.uid() references auth.users (id) on delete set null,
   actualizado_en        timestamptz not null default now(),
-  archivado_en          timestamptz,
-
-  constraint piedra_natural_con_nombre
-    check (tipo_piedra <> 'natural' or piedra_nombre is not null)
+  archivado_en          timestamptz
 );
+
+comment on column public.productos.piedra_nombre is
+  'Opcional: ojo de tigre, aventurina… tipo_piedra puede ser natural sin nombre conocido.';
 
 comment on column public.productos.es_grupal is
   'Stand: una sola etiqueta grande con QR para el exhibidor; las entradas no generan etiquetas por pieza.';
@@ -148,6 +150,14 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  -- Stand o individual: si no se indica, el default de la categoría.
+  if new.es_grupal is null then
+    select c.es_grupal_default into new.es_grupal
+    from public.categorias c
+    where c.prefijo = split_part(new.codigo, '-', 1);
+    new.es_grupal := coalesce(new.es_grupal, false);
+  end if;
+
   if tg_op = 'UPDATE' and new.codigo <> old.codigo then
     -- Un código ya impreso en etiquetas o usado en ventas no puede cambiar.
     if exists (select 1 from public.movimientos_inventario m where m.producto_id = old.id) then
@@ -210,9 +220,12 @@ $$;
 create table public.producto_fotos (
   id           uuid primary key default gen_random_uuid(),
   producto_id  uuid not null references public.productos (id) on delete cascade,
-  ruta         text not null unique,        -- ruta en el bucket "productos"
+  ruta         text not null unique,        -- original en el bucket privado "productos"
   orden        integer not null default 0,  -- 0 = foto principal
   publica      boolean not null default false,
+  -- Copia optimizada en el bucket público "catalogo" (fase 2). Solo existe
+  -- mientras publica = true; la app la crea/borra al cambiar publica.
+  ruta_catalogo text unique,
   origen       text not null default 'manual' check (origen in ('manual', 'whatsapp', 'importacion')),
   ancho        integer,
   alto         integer,
