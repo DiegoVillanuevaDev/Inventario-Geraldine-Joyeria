@@ -53,11 +53,6 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Archivo estático: sin esto, Netlify lo sirve como octet-stream.
-        source: "/manifest.webmanifest",
-        headers: [{ key: "Content-Type", value: "application/manifest+json; charset=utf-8" }],
-      },
-      {
         // El service worker nunca se cachea: siempre la última versión.
         source: "/sw.js",
         headers: [
