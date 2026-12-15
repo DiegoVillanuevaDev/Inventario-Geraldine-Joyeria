@@ -23,11 +23,6 @@ export const metadata: Metadata = {
   },
   description: "Elegancia en cada Detalle",
   applicationName: "Gery Collection",
-  appleWebApp: {
-    capable: true,
-    title: "Gery",
-    statusBarStyle: "default",
-  },
   formatDetection: { telephone: false },
 };
 

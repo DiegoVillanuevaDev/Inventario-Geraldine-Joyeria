@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Suspense } from "react";
+import { METADATOS_PWA } from "@/lib/pwa";
 import { FormularioLogin } from "./formulario";
 
 export const metadata: Metadata = {
+  ...METADATOS_PWA,
   title: "Entrar",
   robots: { index: false, follow: false },
 };

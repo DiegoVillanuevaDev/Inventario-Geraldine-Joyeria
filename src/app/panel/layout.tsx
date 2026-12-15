@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { METADATOS_PWA } from "@/lib/pwa";
 import { MarcoPanel } from "./marco";
 import { ProveedorSesion } from "./sesion";
 
 export const metadata: Metadata = {
+  ...METADATOS_PWA,
   title: "Panel",
   robots: { index: false, follow: false },
 };
