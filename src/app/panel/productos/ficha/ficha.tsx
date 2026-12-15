@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Archive, ArchiveRestore, CheckCircle2, ChevronLeft, PackagePlus, Pencil, SlidersHorizontal, Tag } from "lucide-react";
+import { Archive, ArchiveRestore, CheckCircle2, ChevronLeft, PackagePlus, Pencil, SlidersHorizontal, Tag, Trash2 } from "lucide-react";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
-import type { FotoProducto } from "@/lib/fotos/imagen";
+import { borrarArchivos, type FotoProducto } from "@/lib/fotos/imagen";
 import { formatearDia, formatearDolares, formatearHora, hoySV } from "@/lib/formato";
 import {
   NOMBRE_MOVIMIENTO,
@@ -48,6 +48,7 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
   const [guardando, setGuardando] = useState(false);
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
   const [archivando, setArchivando] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
 
   const cargar = useCallback(async () => {
     if (!codigo) {
@@ -141,6 +142,24 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
     await cargar();
   }
 
+  async function eliminar() {
+    if (!producto) return;
+    setGuardando(true);
+    setError(null);
+    const supabase = supabaseNavegador();
+    const { data, error } = await supabase.rpc("eliminar_producto", { p_id: producto.id });
+    if (error) {
+      setGuardando(false);
+      setEliminando(false);
+      setError(mensajeError(error));
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    // El producto ya no existe: si un archivo no se borra, solo ocupa espacio.
+    await borrarArchivos(supabase, data);
+    router.replace("/panel/productos");
+  }
+
   const volver = (
     <Link href="/panel/productos" aria-label="Volver a productos" className="flex size-12 shrink-0 items-center justify-center rounded-xl active:bg-oro-claro">
       <ChevronLeft className="size-7" />
@@ -167,6 +186,7 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
 
   const archivado = producto.estado === "archivado";
   const tieneMovimientos = movimientos.length > 0;
+  const tieneVentas = movimientos.some((m) => m.venta_id !== null);
 
   if (editando) {
     return (
@@ -328,7 +348,44 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
           </details>
 
           {esGestor &&
-            (archivando ? (
+            (eliminando ? (
+              <div className="flex flex-col gap-3 rounded-2xl border border-peligro bg-peligro-claro p-4">
+                {tieneVentas ? (
+                  <>
+                    <p className="text-lg">
+                      {producto.codigo} ya tiene ventas, y eliminarlo descuadraría el historial.
+                      {archivado ? " Ya está archivado: no aparece al vender ni en la web." : " Mejor archívalo: deja de aparecer al vender y en la web."}
+                    </p>
+                    <div className="flex gap-2">
+                      {!archivado && (
+                        <button type="button" onClick={() => { setEliminando(false); void archivar("archivado"); }} disabled={guardando} className="min-h-14 flex-1 rounded-2xl bg-alerta text-lg font-semibold text-white disabled:opacity-50">
+                          Archivar
+                        </button>
+                      )}
+                      <button type="button" onClick={() => setEliminando(false)} className="min-h-14 rounded-2xl border border-borde bg-white px-6 text-lg">
+                        Cerrar
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-lg">
+                      ¿Eliminar {producto.codigo} · {producto.nombre}? Se borra con sus fotos
+                      {producto.stock_fisico > 0 ? ` y ${producto.stock_fisico === 1 ? "su pieza" : `sus ${producto.stock_fisico} piezas`} en stock` : ""}.{" "}
+                      <strong>No se puede deshacer.</strong>
+                    </p>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => void eliminar()} disabled={guardando} className="min-h-14 flex-1 rounded-2xl bg-peligro text-lg font-semibold text-white disabled:opacity-50">
+                        {guardando ? "Eliminando…" : "Sí, eliminar"}
+                      </button>
+                      <button type="button" onClick={() => setEliminando(false)} disabled={guardando} className="min-h-14 rounded-2xl border border-borde bg-white px-6 text-lg disabled:opacity-50">
+                        No
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : archivando ? (
               <div className="flex flex-col gap-3 rounded-2xl border border-alerta bg-alerta-claro p-4">
                 <p className="text-lg">¿Archivar {producto.codigo}? Deja de aparecer al vender y en la web. Su historial se conserva y se puede reactivar.</p>
                 <div className="flex gap-2">
@@ -340,14 +397,21 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
                   </button>
                 </div>
               </div>
-            ) : archivado ? (
-              <button type="button" onClick={() => void archivar("activo")} disabled={guardando} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-borde bg-white text-lg active:bg-oro-claro">
-                <ArchiveRestore className="size-5" /> Reactivar producto
-              </button>
             ) : (
-              <button type="button" onClick={() => setArchivando(true)} className="flex min-h-14 items-center justify-center gap-2 self-start rounded-2xl px-4 text-lg text-tinta-suave active:bg-oro-claro">
-                <Archive className="size-5" /> Archivar producto
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                {archivado ? (
+                  <button type="button" onClick={() => void archivar("activo")} disabled={guardando} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-borde bg-white text-lg active:bg-oro-claro">
+                    <ArchiveRestore aria-hidden className="size-5" /> Reactivar
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => setArchivando(true)} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-borde bg-white text-lg active:bg-oro-claro">
+                    <Archive aria-hidden className="size-5" /> Archivar
+                  </button>
+                )}
+                <button type="button" onClick={() => setEliminando(true)} disabled={guardando} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-peligro bg-white text-lg text-peligro active:bg-peligro-claro">
+                  <Trash2 aria-hidden className="size-5" /> Eliminar
+                </button>
+              </div>
             ))}
         </div>
       </div>

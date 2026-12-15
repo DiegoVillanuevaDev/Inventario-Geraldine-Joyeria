@@ -24,7 +24,8 @@ cambia, se actualiza aquí en el mismo commit.
 2. **Todo lo que mueve stock o dinero es una función SQL transaccional**
    (`registrar_venta`, `anular_venta`, `registrar_entrada`, `ajustar_stock`,
    `cerrar_caja`). Si se cae el wifi a la mitad, no queda nada a medias.
-3. **Nada se borra**: productos se archivan; ventas se anulan; códigos nunca se reutilizan.
+3. **Nada con historial se borra**: productos se archivan; ventas se anulan; sus códigos no se reutilizan.
+   Única excepción: `eliminar_producto()`, para piezas creadas por error que nunca se vendieron ni apartaron.
 4. **Snapshots**: cada línea de venta guarda código, nombre, precio y costo del momento.
 5. **Apartados no son movimientos**: la pieza sigue en la vitrina;
    restan del stock *disponible* (`v_stock.reservado`), no del físico.
@@ -223,6 +224,9 @@ Para revisar un Excel sin importar nada:
 - **Entrada** (`registrar_entrada`): piezas + costo (pasa a ser el costo del
   producto) + nota. **Ajustar** (`ajustar_stock`): quitar o agregar con motivo,
   o "contar" (se escribe cuántas hay y se ajusta la diferencia).
+- **Eliminar:** solo sin ventas ni apartados; borra producto, movimientos y fotos, y libera el código.
+- **Pantallas con estado:** Next conserva las pantallas visitadas; las que leen la URL o el día van
+  dentro de `<PantallaNueva>` para empezar de cero al entrar.
 - **Archivar/reactivar:** el producto deja de aparecer al vender y en la web;
   su historial se conserva.
 - **Fotos:** cámara o galería, se comprimen a WebP en la tablet (original

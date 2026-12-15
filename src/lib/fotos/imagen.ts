@@ -120,8 +120,15 @@ export async function cambiarPublica(supabase: Cliente, foto: FotoProducto, codi
 export async function borrarFoto(supabase: Cliente, foto: FotoProducto): Promise<void> {
   const { error } = await supabase.from("producto_fotos").delete().eq("id", foto.id);
   if (error) throw new Error(error.message);
-  await supabase.storage.from("productos").remove([foto.ruta]);
-  if (foto.ruta_catalogo) await supabase.storage.from("catalogo").remove([foto.ruta_catalogo]);
+  await borrarArchivos(supabase, [foto]);
+}
+
+/** Borra de los buckets los archivos de fotos que ya no están registradas. */
+export async function borrarArchivos(supabase: Cliente, fotos: { ruta: string; ruta_catalogo: string | null }[]): Promise<void> {
+  if (fotos.length === 0) return;
+  await supabase.storage.from("productos").remove(fotos.map((f) => f.ruta));
+  const publicas = fotos.flatMap((f) => (f.ruta_catalogo ? [f.ruta_catalogo] : []));
+  if (publicas.length) await supabase.storage.from("catalogo").remove(publicas);
 }
 
 /** Guarda el orden (0 = principal) de las fotos que cambiaron de posición. */

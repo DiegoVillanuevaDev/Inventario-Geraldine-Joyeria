@@ -588,6 +588,11 @@ isOneToOne: false
 "dia_sv":
 { Args: { "p_instante": string }; Returns: string
                            },
+"eliminar_producto":
+{ Args: { "p_id": string }; Returns: {
+              "ruta": string,"ruta_catalogo": string
+            }[]
+                           },
 "es_gestor":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
