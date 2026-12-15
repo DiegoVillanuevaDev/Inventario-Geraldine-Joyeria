@@ -51,7 +51,7 @@ perfiles (1:1 auth.users, rol)   configuracion (clave/valor)
 
 ### Catálogo
 - **categorias**: `prefijo` (PK: ANI, ARE, ARG, COL, CAD, BRA, PUL, SET, ROP, CAR,
-  PER, ACC), `es_joyeria`, `es_grupal_default` (stand por defecto).
+  PER, ACC, REL), `es_joyeria`, `es_grupal_default` (stand por defecto).
 - **productos**: `codigo` único con CHECK `^[A-Z]{3}-[0-9]{3,4}(-[A-Z]{2,3})?$`;
   `categoria`, `numero` y `sufijo` son columnas generadas desde el código.
   `es_grupal` (Stand; **por producto**, si no se indica toma el default de la

@@ -75,7 +75,7 @@ export function formularioNuevo(prefijo: string, codigoSugerido: string): Formul
     color: "",
     origen: "comprada",
     proveedor: "",
-    material: prefijo && ["ROP", "CAR", "PER"].includes(prefijo) ? "" : "acero inoxidable",
+    material: prefijo && ["REL", "ROP", "CAR", "PER"].includes(prefijo) ? "" : "acero inoxidable",
     tipo_piedra: "ninguna",
     piedra_nombre: "",
     stock_minimo: "1",

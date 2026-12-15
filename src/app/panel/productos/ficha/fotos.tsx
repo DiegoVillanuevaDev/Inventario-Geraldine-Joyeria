@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Globe, ImageOff, Star, Trash2 } from "lucide-react";
+import { Camera, Globe, ImageOff, Images, Star, Trash2 } from "lucide-react";
 import { agregarFoto, borrarFoto, cambiarPublica, guardarOrden, type FotoProducto } from "@/lib/fotos/imagen";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { useMiniaturas } from "../../vender/datos";
@@ -29,8 +29,11 @@ export function FotosProducto({
   const [borrando, setBorrando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Las fotos nuevas van a la web si el producto ya tiene fotos en la web.
-  const [publicar, setPublicar] = useState(() => fotos.some((f) => f.publica));
-  const entrada = useRef<HTMLInputElement>(null);
+  // Se calcula en cada render porque las fotos llegan después que el producto.
+  const [eleccion, setEleccion] = useState<boolean | null>(null);
+  const publicar = eleccion ?? fotos.some((f) => f.publica);
+  const camara = useRef<HTMLInputElement>(null);
+  const galeria = useRef<HTMLInputElement>(null);
 
   const actual = fotos[Math.min(elegida, fotos.length - 1)];
 
@@ -48,7 +51,7 @@ export function FotosProducto({
       }
     }
     setProgreso(null);
-    if (entrada.current) entrada.current.value = "";
+    for (const entrada of [camara.current, galeria.current]) if (entrada) entrada.value = "";
     if (fallidas) setError(fallidas === lista.length ? "No se pudo subir. Revisa la conexión." : `${fallidas} no se pudieron subir.`);
     await alCambiar();
     setElegida(fotos.length);
@@ -157,8 +160,18 @@ export function FotosProducto({
 
       {editable && (
         <div className="flex flex-col gap-2">
+          {/* Dos entradas: en Android, sin `capture` puede abrirse solo la galería. */}
           <input
-            ref={entrada}
+            ref={camara}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            onChange={(e) => void subir(e.target.files)}
+            aria-label="Tomar foto"
+          />
+          <input
+            ref={galeria}
             type="file"
             accept="image/*"
             multiple
@@ -166,16 +179,30 @@ export function FotosProducto({
             onChange={(e) => void subir(e.target.files)}
             aria-label="Elegir fotos"
           />
-          <button
-            type="button"
-            onClick={() => entrada.current?.click()}
-            disabled={progreso !== null}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-oro bg-superficie text-lg font-semibold text-oro-oscuro active:bg-oro-claro disabled:opacity-60"
-          >
-            <Camera className="size-6" /> {progreso ?? (fotos.length ? "Agregar fotos" : "Tomar o elegir fotos")}
-          </button>
+          {progreso ? (
+            <p role="status" className="flex min-h-14 items-center justify-center rounded-2xl bg-oro-claro text-lg font-semibold text-oro-oscuro">
+              {progreso}
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => camara.current?.click()}
+                className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-oro px-2 font-semibold whitespace-nowrap text-white active:bg-oro-oscuro"
+              >
+                <Camera aria-hidden className="size-6 shrink-0" /> Tomar foto
+              </button>
+              <button
+                type="button"
+                onClick={() => galeria.current?.click()}
+                className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 border-oro bg-superficie px-2 font-semibold whitespace-nowrap text-oro-oscuro active:bg-oro-claro"
+              >
+                <Images aria-hidden className="size-6 shrink-0" /> Galería
+              </button>
+            </div>
+          )}
           <label className="flex min-h-11 items-center gap-3 text-tinta-suave">
-            <input type="checkbox" checked={publicar} onChange={(e) => setPublicar(e.target.checked)} className="size-5 accent-oro" />
+            <input type="checkbox" checked={publicar} onChange={(e) => setEleccion(e.target.checked)} className="size-5 accent-oro" />
             Las fotos nuevas van a la web
           </label>
         </div>

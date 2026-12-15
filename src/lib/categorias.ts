@@ -1,6 +1,6 @@
 /**
  * Categorías de la tienda. Deben coincidir con los datos de
- * `public.categorias` (supabase/migrations/20261214000200_catalogo.sql).
+ * `public.categorias` (migraciones 20261214000200 y 20261215000200).
  */
 export const CATEGORIAS = {
   ARE: { nombre: "Aretes", stand: false },
@@ -11,6 +11,7 @@ export const CATEGORIAS = {
   BRA: { nombre: "Brazaletes", stand: true },
   PUL: { nombre: "Pulseras", stand: true },
   SET: { nombre: "Sets", stand: false },
+  REL: { nombre: "Relojes", stand: false },
   ROP: { nombre: "Ropa", stand: false },
   CAR: { nombre: "Carteras", stand: false },
   PER: { nombre: "Perfumes", stand: false },
