@@ -165,7 +165,7 @@ async function Producto({ codigo }: { codigo: string }) {
                 item={{ codigo: f.codigo, nombre: f.nombre, precio: f.precio, foto: f.fotos[0] ?? null, cantidad: 1, disponible: f.disponible }}
               />
               <p className="text-sm text-tinta-suave">
-                Te la guardamos {tienda.horas_apartado} horas en la tienda y pagas al recogerla.
+                Te la guardamos {tienda.horas_apartado} horas en la tienda ({tienda.direccion.centro}) y pagas al recogerla.
               </p>
             </>
           )}

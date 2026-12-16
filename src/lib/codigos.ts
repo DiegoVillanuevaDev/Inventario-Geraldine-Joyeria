@@ -1,5 +1,5 @@
 /**
- * Códigos de producto de Gery Collection.
+ * Códigos de producto de la tienda.
  *
  * Formato: 3 letras de categoría + guion + 3 o 4 dígitos + sufijo de color
  * opcional de 2–3 letras. Ej.: ARE-001, ARE-1000, ARE-003-VE.

@@ -40,7 +40,7 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
             </Link>
           )}
           <Link href="/panel" className="font-marca text-2xl font-semibold text-cafe sm:text-3xl">
-            Gery Collection
+            Geraldine
           </Link>
         </div>
 

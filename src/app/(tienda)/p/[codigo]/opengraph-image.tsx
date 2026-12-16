@@ -3,7 +3,7 @@ import { codigoValido, urlFoto } from "@/lib/catalogo/catalogo";
 import { obtenerFicha, obtenerTienda } from "@/lib/catalogo/datos";
 import { formatearDolares } from "@/lib/formato";
 
-export const alt = "Pieza de Gery Collection";
+export const alt = "Pieza de Geraldine Joyería y Accesorios";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/jpeg";
 
@@ -22,7 +22,7 @@ export default async function Imagen({ params }: { params: Promise<{ codigo: str
         )}
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, padding: "56px 56px" }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 34, color: "#8c6c3d", letterSpacing: 2 }}>{tienda.nombre.toUpperCase()}</div>
+            <div style={{ fontSize: 22, color: "#8c6c3d" }}>{tienda.nombre.toUpperCase()}</div>
             <div style={{ fontSize: 24, color: "#7a6656", marginTop: 6 }}>{tienda.lema}</div>
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>

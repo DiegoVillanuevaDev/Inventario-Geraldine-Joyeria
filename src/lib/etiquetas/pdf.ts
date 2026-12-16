@@ -19,8 +19,8 @@ export type OpcionesPdf = {
 
 export async function generarPdf(paginas: Pagina[], opciones: OpcionesPdf = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle("Etiquetas Gery Collection");
-  doc.setCreator("Gery Collection");
+  doc.setTitle("Etiquetas Geraldine");
+  doc.setCreator("Geraldine");
   const normal = await doc.embedFont(StandardFonts.Helvetica);
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold);
   const qrs = new Map<string, boolean[][]>();
@@ -36,7 +36,7 @@ export async function generarPdf(paginas: Pagina[], opciones: OpcionesPdf = {}):
         matriz = matrizQR(e.item.codigo);
         qrs.set(e.item.codigo, matriz);
       }
-      dibujar(page, e, matriz, { normal, negrita }, opciones.tienda ?? "Gery Collection");
+      dibujar(page, e, matriz, { normal, negrita }, opciones.tienda ?? "Geraldine");
     }
   }
   return doc.save();

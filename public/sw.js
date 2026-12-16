@@ -1,11 +1,11 @@
 /*
- * Service worker de Gery Collection — fase 1.
+ * Service worker de Geraldine — fase 1.
  *
  * No guarda datos ni permite vender sin conexión (decisión de la fase 1).
  * Solo: si una navegación falla por falta de internet, muestra
  * /sin-conexion.html en lugar de la página de error del navegador.
  */
-const CACHE = "gery-v2";
+const CACHE = "gery-v3";
 const PAGINA_SIN_CONEXION = "/sin-conexion.html";
 const PRECARGA = [PAGINA_SIN_CONEXION, "/iconos/icono-192.png"];
 

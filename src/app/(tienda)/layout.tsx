@@ -1,20 +1,30 @@
-import Image from "next/image";
 import Link from "next/link";
-import { MessageCircle } from "lucide-react";
+import { Clock, MapPin, MessageCircle } from "lucide-react";
+import { Logo, LogoEncabezado } from "@/components/logo";
 import { obtenerTienda } from "@/lib/catalogo/datos";
 import { enlaceWhatsApp } from "@/lib/catalogo/catalogo";
+import { enlaceMapa, lineasHorario, lugar } from "@/lib/catalogo/tienda";
 import { BotonBolsa, ProveedorBolsa } from "./bolsa";
 
 export default async function LayoutTienda({ children }: { children: React.ReactNode }) {
   const tienda = await obtenerTienda();
   const telefono = tienda.whatsapp.replace(/^503(\d{4})(\d{4})$/, "$1-$2");
+  const { direccion } = tienda;
+  const horario = lineasHorario(tienda.horario);
   return (
-    <ProveedorBolsa whatsapp={tienda.whatsapp} horas={tienda.horas_apartado}>
+    <ProveedorBolsa
+      whatsapp={tienda.whatsapp}
+      horas={tienda.horas_apartado}
+      tienda={{
+        lugar: lugar(direccion),
+        horario: horario.map((h) => `${h.dias}: ${h.horas}`),
+        mapa: enlaceMapa(direccion),
+      }}
+    >
       <header className="sticky top-0 z-40 border-b border-borde bg-fondo/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-          <Link href="/" className="flex items-center gap-3">
-            <Image src="/iconos/icono-192.png" alt="" width={44} height={44} className="rounded-xl" />
-            <span className="font-marca text-xl font-semibold text-cafe sm:text-2xl">{tienda.nombre}</span>
+          <Link href="/" className="flex min-h-11 items-center">
+            <LogoEncabezado />
           </Link>
           <BotonBolsa />
         </div>
@@ -23,15 +33,39 @@ export default async function LayoutTienda({ children }: { children: React.React
       <footer className="mt-12 border-t border-borde bg-superficie">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="font-marca text-2xl font-semibold text-cafe">{tienda.nombre}</p>
-            <p className="text-tinta-suave">{tienda.lema}</p>
+            <Logo className="h-auto w-56" />
+            <p className="mt-3 text-tinta-suave">{tienda.lema}</p>
             <p className="mt-3 max-w-sm text-sm text-tinta-suave">
-              Joyería y accesorios en San Salvador. Aparta en línea y recoge en la tienda: te guardamos tu pieza {tienda.horas_apartado} horas.
+              Aparta en línea y recoge en la tienda: te guardamos tu pieza {tienda.horas_apartado} horas. Pagas con efectivo, tarjeta o transferencia.
             </p>
           </div>
+          <address className="flex max-w-sm flex-col gap-3 not-italic">
+            <p className="flex gap-2">
+              <MapPin className="mt-0.5 size-5 shrink-0 text-oro-oscuro" aria-hidden />
+              <span>
+                <span className="font-medium">{lugar(direccion)}</span>
+                <br />
+                {direccion.calle}, {direccion.ciudad}, {direccion.departamento}
+                <br />
+                <a href={enlaceMapa(direccion)} target="_blank" rel="noopener noreferrer" className="inline-block py-1 font-medium text-cafe underline underline-offset-4">
+                  Cómo llegar
+                </a>
+              </span>
+            </p>
+            <div className="flex gap-2">
+              <Clock className="mt-0.5 size-5 shrink-0 text-oro-oscuro" aria-hidden />
+              <ul>
+                {horario.map((h) => (
+                  <li key={h.dias}>
+                    {h.dias}: {h.horas}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </address>
           <div className="flex flex-col gap-3">
             <a
-              href={enlaceWhatsApp(tienda.whatsapp, "¡Hola, Gery Collection!")}
+              href={enlaceWhatsApp(tienda.whatsapp, "¡Hola, Geraldine!")}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 text-cafe hover:underline"

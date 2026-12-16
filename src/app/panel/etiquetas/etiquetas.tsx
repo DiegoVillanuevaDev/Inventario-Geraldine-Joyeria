@@ -458,7 +458,7 @@ function CartelVitrina() {
       const { pdfVitrina } = await import("@/lib/etiquetas/vitrina");
       const bytes = await pdfVitrina({
         url: process.env.NEXT_PUBLIC_SITE_URL || window.location.origin,
-        tienda: typeof v.tienda_nombre === "string" ? v.tienda_nombre : "Gery Collection",
+        tienda: typeof v.tienda_nombre === "string" ? v.tienda_nombre : "Geraldine Joyería y Accesorios",
         lema: typeof v.tienda_lema === "string" ? v.tienda_lema : "Elegancia en cada Detalle",
         horas: Number(v.horas_apartado) || 24,
       });

@@ -3,6 +3,8 @@
  * y enlaces de WhatsApp. Funciones puras (con tests).
  */
 
+import type { Direccion, TramoHorario } from "./tienda";
+
 /** Con qué nombre se guardan en la web los datos del catálogo (cacheTag). */
 export const ETIQUETA_CATALOGO = "catalogo";
 
@@ -35,6 +37,8 @@ export type Tienda = {
   lema: string;
   whatsapp: string;
   instagram: string;
+  direccion: Direccion;
+  horario: TramoHorario[];
   horas_apartado: number;
   categorias: { prefijo: string; nombre: string }[];
 };
@@ -225,7 +229,7 @@ export function enlaceWhatsApp(numero: string, texto: string): string {
 }
 
 export function mensajePedido(p: { codigo: string; nombre: string; precio: number }, url: string): string {
-  return `¡Hola, Gery Collection! Me interesa esta pieza:\n\n${p.nombre}\nCódigo: ${p.codigo}\nPrecio: ${dolares(p.precio)}\n\n${url}`;
+  return `¡Hola, Geraldine! Me interesa esta pieza:\n\n${p.nombre}\nCódigo: ${p.codigo}\nPrecio: ${dolares(p.precio)}\n\n${url}`;
 }
 
 export function mensajeApartado(numero: number, nombre: string, items: { codigo: string; nombre: string; precio: number; cantidad: number }[], vence: string): string {

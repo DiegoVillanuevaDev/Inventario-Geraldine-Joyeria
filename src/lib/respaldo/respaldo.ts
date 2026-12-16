@@ -72,7 +72,7 @@ function valorCelda(v: unknown): string | number | boolean | null {
 export async function libroRespaldo(datos: DatosRespaldo, generado: Date = new Date()): Promise<Uint8Array> {
   const libro = XLSX.utils.book_new();
   const leeme = [
-    ["Respaldo de Gery Collection"],
+    ["Respaldo de Geraldine Joyería y Accesorios"],
     ["Creado", generado.toISOString()],
     [],
     ["Tabla", "Filas"],

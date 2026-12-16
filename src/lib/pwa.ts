@@ -7,5 +7,5 @@ import type { Metadata } from "next";
  */
 export const METADATOS_PWA: Metadata = {
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Gery", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Geraldine", statusBarStyle: "default" },
 };

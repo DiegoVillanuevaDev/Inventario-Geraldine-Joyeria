@@ -321,7 +321,7 @@ export function Apartados() {
 
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-borde pt-3">
                 <a
-                  href={enlaceWhatsApp(a.whatsapp, `¡Hola, ${a.nombre}! Te escribimos de Gery Collection por tu apartado #${a.numero}.`)}
+                  href={enlaceWhatsApp(a.whatsapp, `¡Hola, ${a.nombre}! Te escribimos de Geraldine por tu apartado #${a.numero}.`)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 text-lg text-exito underline-offset-4 hover:underline"

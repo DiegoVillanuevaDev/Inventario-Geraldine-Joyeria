@@ -17,11 +17,11 @@ const marca = Playfair_Display({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? process.env.URL ?? "http://localhost:3000"),
   title: {
-    default: "Gery Collection",
-    template: "%s · Gery Collection",
+    default: "Geraldine Joyería y Accesorios",
+    template: "%s · Geraldine",
   },
   description: "Elegancia en cada Detalle",
-  applicationName: "Gery Collection",
+  applicationName: "Geraldine",
   formatDetection: { telephone: false },
 };
 

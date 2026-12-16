@@ -1,7 +1,7 @@
-# Gery Collection — Sistema de tienda
+# Geraldine Joyería y Accesorios — Sistema de tienda
 
-Punto de venta, inventario y (más adelante) catálogo web de **Gery Collection**,
-joyería en San Salvador. Todo en español, moneda USD, zona horaria
+Punto de venta, inventario y (más adelante) catálogo web de **Geraldine Joyería y Accesorios**,
+tienda en Centro Comercial La Joya, Santa Tecla. Todo en español, moneda USD, zona horaria
 America/El_Salvador.
 
 > Regla de diseño n.º 1: **vender en 3 toques**, con botones grandes, poco texto
@@ -52,7 +52,7 @@ npm run dev               # http://localhost:3000
 ## Instalar en la tablet (PWA)
 
 En la tablet Samsung, abrir la URL de la app en **Chrome** → menú ⋮ →
-**Agregar a pantalla principal / Instalar app**. Queda como "Gery" con su ícono
+**Agregar a pantalla principal / Instalar app**. Queda como "Geraldine" con su ícono
 y abre directo en el panel, a pantalla completa. Si no hay internet, muestra
 una pantalla de "Sin conexión" con botón para reintentar.
 

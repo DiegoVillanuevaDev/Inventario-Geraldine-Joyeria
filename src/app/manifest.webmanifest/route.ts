@@ -5,9 +5,9 @@
  */
 const MANIFIESTO = {
   "id": "/panel",
-  "name": "Gery Collection",
-  "short_name": "Gery",
-  "description": "Ventas e inventario de Gery Collection",
+  "name": "Geraldine Joyería y Accesorios",
+  "short_name": "Geraldine",
+  "description": "Ventas e inventario de Geraldine",
   "lang": "es",
   "start_url": "/panel",
   "scope": "/",

@@ -119,7 +119,7 @@ export function useMiniaturas(rutas: (string | null)[]) {
 
 /** Nombre, Instagram y WhatsApp de la tienda (tabla configuracion), para el recibo. */
 export function useTienda(): DatosTienda {
-  const [tienda, setTienda] = useState<DatosTienda>({ nombre: "Gery Collection", instagram: "@gerycollection.sv" });
+  const [tienda, setTienda] = useState<DatosTienda>({ nombre: "Geraldine Joyería y Accesorios", instagram: "@gerycollection.sv" });
   useEffect(() => {
     supabaseNavegador()
       .from("configuracion")

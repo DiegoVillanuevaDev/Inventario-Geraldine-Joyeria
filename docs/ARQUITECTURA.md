@@ -1,4 +1,4 @@
-# Arquitectura — Gery Collection
+# Arquitectura — Geraldine Joyería y Accesorios
 
 Decisiones aprobadas el 2026-12-13. Este documento es la referencia; si algo
 cambia, se actualiza aquí en el mismo commit.
@@ -371,6 +371,11 @@ las demás se generan al primer visitante. `disponible` se muestra con tope 10.
 mano, búsqueda sin acentos y orden. Todo en el navegador sobre la lista ya
 cargada; los filtros quedan en la URL (`?cat=ARE&piedra=natural`) para
 compartirlos.
+
+**Dónde está la tienda:** `configuracion.tienda_direccion` y `tienda_horario` salen en
+el pie, al confirmar un apartado y en los datos `JewelryStore` para buscadores
+(`src/lib/catalogo/tienda.ts`). Deben coincidir con el perfil de Google
+([GOOGLE.md](GOOGLE.md)).
 
 **Pedir por WhatsApp:** `wa.me/<tienda_whatsapp>` con nombre, código, precio y
 el enlace de la pieza.

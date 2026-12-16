@@ -50,7 +50,10 @@ function leer<T>(clave: string, porDefecto: T): T {
 const venceTexto = (iso: string) =>
   new Intl.DateTimeFormat("es-SV", { weekday: "long", hour: "numeric", minute: "2-digit", timeZone: ZONA_HORARIA }).format(new Date(iso));
 
-export function ProveedorBolsa({ whatsapp, horas, children }: { whatsapp: string; horas: number; children: ReactNode }) {
+/** Dónde y cuándo recoger lo apartado. */
+export type DatosRecoger = { lugar: string; horario: string[]; mapa: string };
+
+export function ProveedorBolsa({ whatsapp, horas, tienda, children }: { whatsapp: string; horas: number; tienda: DatosRecoger; children: ReactNode }) {
   const [bolsa, setBolsa] = useState<ItemBolsa[]>([]);
   const [ultimo, setUltimo] = useState<Apartado | null>(null);
   const [abierta, setAbierta] = useState(false);
@@ -91,6 +94,7 @@ export function ProveedorBolsa({ whatsapp, horas, children }: { whatsapp: string
           ultimo={ultimo}
           whatsapp={whatsapp}
           horas={horas}
+          tienda={tienda}
           onCerrar={cerrar}
           onPrecios={setBolsa}
           onQuitar={(codigo) => setBolsa((b) => b.filter((i) => i.codigo !== codigo))}
@@ -129,6 +133,7 @@ function PanelBolsa({
   ultimo,
   whatsapp,
   horas,
+  tienda,
   onCerrar,
   onQuitar,
   onPrecios,
@@ -138,6 +143,7 @@ function PanelBolsa({
   ultimo: Apartado | null;
   whatsapp: string;
   horas: number;
+  tienda: DatosRecoger;
   onCerrar: () => void;
   onQuitar: (codigo: string) => void;
   onPrecios: (cambiar: (bolsa: ItemBolsa[]) => ItemBolsa[]) => void;
@@ -230,7 +236,7 @@ function PanelBolsa({
         </div>
 
         {mostrar ? (
-          <Confirmacion apartado={mostrar} whatsapp={whatsapp} onCerrar={onCerrar} />
+          <Confirmacion apartado={mostrar} whatsapp={whatsapp} tienda={tienda} onCerrar={onCerrar} />
         ) : bolsa.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-tinta-suave">
             <ShoppingBag className="size-12 text-oro" aria-hidden />
@@ -328,7 +334,7 @@ function PanelBolsa({
   );
 }
 
-function Confirmacion({ apartado, whatsapp, onCerrar }: { apartado: Apartado; whatsapp: string; onCerrar: () => void }) {
+function Confirmacion({ apartado, whatsapp, tienda, onCerrar }: { apartado: Apartado; whatsapp: string; tienda: DatosRecoger; onCerrar: () => void }) {
   const vence = venceTexto(apartado.expira_en);
   const enlace = enlaceWhatsApp(whatsapp, mensajeApartado(apartado.numero, apartado.nombre, apartado.items, vence));
   return (
@@ -346,6 +352,15 @@ function Confirmacion({ apartado, whatsapp, onCerrar }: { apartado: Apartado; wh
           </li>
         ))}
       </ul>
+      <div className="w-full rounded-2xl bg-oro-claro p-4 text-left text-sm text-cafe">
+        <p className="font-semibold">Recógelo en {tienda.lugar}</p>
+        {tienda.horario.map((h) => (
+          <p key={h}>{h}</p>
+        ))}
+        <a href={tienda.mapa} target="_blank" rel="noopener noreferrer" className="inline-block py-1 font-medium underline underline-offset-4">
+          Cómo llegar
+        </a>
+      </div>
       <p>Avísanos por WhatsApp para confirmarlo:</p>
       <a
         href={enlace}
