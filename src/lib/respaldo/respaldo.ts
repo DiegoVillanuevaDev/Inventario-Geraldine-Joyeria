@@ -8,25 +8,33 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import * as XLSX from "xlsx";
 import type { Database } from "../supabase/database.types";
 import { todas } from "../supabase/todas";
+import { empacar, HOJA_RESTAURAR } from "./copia-exacta";
 
 type Tabla = keyof Database["public"]["Tables"];
 
-/** Orden por una columna única, para que la paginación no salte filas. */
-export const TABLAS_RESPALDO: { tabla: Tabla; orden: string }[] = [
-  { tabla: "productos", orden: "codigo" },
-  { tabla: "movimientos_inventario", orden: "id" },
-  { tabla: "ventas", orden: "numero" },
-  { tabla: "venta_items", orden: "id" },
-  { tabla: "venta_pagos", orden: "id" },
-  { tabla: "cierres_caja", orden: "id" },
-  { tabla: "categorias", orden: "prefijo" },
-  { tabla: "modelos", orden: "id" },
-  { tabla: "proveedores", orden: "id" },
-  { tabla: "producto_fotos", orden: "id" },
-  { tabla: "configuracion", orden: "clave" },
-  { tabla: "perfiles", orden: "id" },
-  { tabla: "importaciones", orden: "id" },
-];
+/**
+ * Cada tabla con una columna única para ordenar (así la paginación no salta
+ * filas). Es un Record a propósito: si se agrega una tabla a la base y no se
+ * pone aquí, `npm run typecheck` falla y el respaldo no queda incompleto.
+ */
+const ORDEN: Record<Tabla, string> = {
+  productos: "codigo",
+  movimientos_inventario: "id",
+  ventas: "numero",
+  venta_items: "id",
+  venta_pagos: "id",
+  apartados: "numero",
+  apartado_items: "id",
+  cierres_caja: "id",
+  categorias: "prefijo",
+  modelos: "id",
+  proveedores: "id",
+  producto_fotos: "id",
+  configuracion: "clave",
+  perfiles: "id",
+  importaciones: "id",
+};
+export const TABLAS_RESPALDO = (Object.keys(ORDEN) as Tabla[]).map((tabla) => ({ tabla, orden: ORDEN[tabla] }));
 
 export const BUCKET_RESPALDOS = "respaldos";
 /** Cuántos respaldos diarios se guardan (los más viejos se borran). */
@@ -60,7 +68,7 @@ function valorCelda(v: unknown): string | number | boolean | null {
   return texto.length > MAX_CELDA ? `${texto.slice(0, MAX_CELDA)}… [recortado]` : texto;
 }
 
-export function libroRespaldo(datos: DatosRespaldo, generado: Date = new Date()): Uint8Array {
+export async function libroRespaldo(datos: DatosRespaldo, generado: Date = new Date()): Promise<Uint8Array> {
   const libro = XLSX.utils.book_new();
   const leeme = [
     ["Respaldo de Gery Collection"],
@@ -70,6 +78,7 @@ export function libroRespaldo(datos: DatosRespaldo, generado: Date = new Date())
     ...datos.map((d) => [d.tabla, d.filas.length]),
     [],
     ["Cada hoja es una tabla de la base, tal cual (fechas en UTC, ISO 8601)."],
+    [`La hoja "${HOJA_RESTAURAR}" es la copia exacta que usa npm run restaurar (docs/RESTAURAR.md): no la edites.`],
     ["Las fotos no van aquí: están en Supabase Storage (buckets productos y catalogo)."],
   ];
   const hojaLeeme = XLSX.utils.aoa_to_sheet(leeme);
@@ -81,6 +90,8 @@ export function libroRespaldo(datos: DatosRespaldo, generado: Date = new Date())
     const aoa = [columnas, ...filas.map((f) => columnas.map((c) => valorCelda(f[c])))];
     XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet(aoa), tabla.slice(0, 31));
   }
+  const copia = [["Copia exacta para restaurar: no editar"], ...(await empacar(datos)).map((trozo) => [trozo])];
+  XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet(copia), HOJA_RESTAURAR);
   return new Uint8Array(XLSX.write(libro, { type: "array", bookType: "xlsx", compression: true }) as ArrayBuffer);
 }
 
@@ -90,7 +101,7 @@ export function libroRespaldo(datos: DatosRespaldo, generado: Date = new Date())
  */
 export async function subirRespaldoDiario(supabase: SupabaseClient<Database>, dia: string) {
   const datos = await leerRespaldo(supabase);
-  const bytes = libroRespaldo(datos);
+  const bytes = await libroRespaldo(datos);
   const nombre = nombreRespaldo(dia);
   const { error } = await supabase.storage.from(BUCKET_RESPALDOS).upload(nombre, bytes, {
     contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

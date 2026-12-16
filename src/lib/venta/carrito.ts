@@ -93,6 +93,15 @@ export function itemsParaVenta(carrito: Carrito): { producto_id: string; cantida
   return carrito.map((l) => ({ producto_id: l.producto.id, cantidad: l.cantidad }));
 }
 
+/** Quita del carrito lo que ya se cobró en otra venta (p. ej. una que quedó en duda). */
+export function quitarVendido(carrito: Carrito, vendido: { producto_id: string; cantidad: number }[]): Carrito {
+  const faltan = new Map<string, number>();
+  for (const v of vendido) faltan.set(v.producto_id, (faltan.get(v.producto_id) ?? 0) + v.cantidad);
+  return carrito
+    .map((l) => ({ ...l, cantidad: l.cantidad - (faltan.get(l.producto.id) ?? 0) }))
+    .filter((l) => l.cantidad > 0);
+}
+
 export function cambio(total: number, recibido: number): number {
   return centavos(recibido - total);
 }

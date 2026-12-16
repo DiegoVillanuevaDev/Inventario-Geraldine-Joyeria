@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
 import { destinoSeguro } from "@/lib/rutas";
@@ -43,10 +44,14 @@ export async function actualizarSesion(request: NextRequest) {
 
   // No poner código entre createServerClient y getClaims: getClaims es lo que
   // valida el token y, si hace falta, lo renueva.
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
   const conSesion = Boolean(data?.claims?.sub);
 
   const ruta = request.nextUrl.pathname;
+
+  // Supabase no respondió: no se sabe si hay sesión, así que no se manda al
+  // login. La pantalla avisa y deja reintentar; sin sesión la base no da datos.
+  if (isAuthRetryableFetchError(error)) return respuesta;
 
   if (!conSesion && esPrivada(ruta)) {
     const url = request.nextUrl.clone();

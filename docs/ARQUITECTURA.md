@@ -102,6 +102,8 @@ La columna "Etiqueta" del .xlsx manda sobre el default de la categoría.
 - `duena` / `admin`: gestionan catálogo, inventario, anulaciones y caja.
 - `empleada` (fase 4): vende, no edita catálogo ni anula.
 - Inventario, ventas y caja solo se escriben con funciones `SECURITY DEFINER`.
+- En las políticas, `(select public.es_personal())`, nunca la función suelta:
+  así se evalúa una vez por consulta y no una por fila (lo revisa un test).
 - Fotos: ver sección 4.
 
 ### Fases futuras (diseñadas, se crean en su fase)
@@ -178,6 +180,13 @@ Para revisar un Excel sin importar nada:
   respaldo; lector USB/Bluetooth detectado por el ritmo de las teclas
   (`src/lib/venta/lector-usb.ts`). Códigos mal tecleados por el lector
   (`ARE'001`, `ARE001`) se corrigen con `normalizarCodigo`.
+- **Cobro sin respuesta:** "Reintentar" reusa el id y no duplica. Si se cierra
+  el cobro, antes del siguiente se pregunta a la base si aquel se guardó y se
+  avisa aparte ("La venta anterior sí se guardó"); el carrito nunca se borra
+  solo. Entradas, ajustes y conteos de stock siguen la misma idea con
+  `operacion_id`.
+- **Cámara:** una etiqueta cuenta una vez mientras siga a la vista; para sumar
+  otra igual se aparta la cámara y se vuelve a apuntar.
 - **Stand:** escanear el QR del stand suma 1 pieza a la misma línea, al mismo
   precio (tests en `venta.test.ts` y `ventas.test.sql`).
 - **Sin stock:** se permite vender con aviso; la venta queda marcada.
@@ -296,6 +305,11 @@ crearlo); el QR va dibujado en vectores y contiene **solo el código**.
   llave secreta; lo sube al bucket privado `respaldos` y guarda 90 días. La
   dueña/admin los ve y descarga desde la pantalla. `npm run respaldo` corre lo
   mismo a mano (local o contra producción según `.env.local`).
+- **Restaurar:** la hoja "Restaurar" del mismo `.xlsx` lleva la copia exacta
+  (JSON comprimido); `npm run restaurar` la convierte en un `.sql`
+  transaccional que comprueba cantidades y relaciones. Pasos en
+  [RESTAURAR.md](RESTAURAR.md).
+- Si se agrega una tabla y no se pone en el respaldo, `npm run typecheck` falla.
 - Las fotos no van en el respaldo (siguen en Storage).
 
 ## 12. Plan de la fase 1

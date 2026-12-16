@@ -22,6 +22,7 @@ import { usePerfil } from "../../sesion";
 import { COLUMNAS_PRODUCTO, mensajeError } from "../datos";
 import { FormularioProductoUI } from "../formulario-producto";
 import { FotosProducto } from "./fotos";
+import { revisarOperacion } from "./operacion";
 import { HojaStock, type ModoStock } from "./stock";
 
 type MovimientoConVenta = Movimiento & { ventas: { numero: number } | null };
@@ -50,7 +51,7 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
   const [archivando, setArchivando] = useState(false);
   const [eliminando, setEliminando] = useState(false);
 
-  const cargar = useCallback(async () => {
+  const cargar = useCallback(async ({ conservarError = false } = {}) => {
     if (!codigo) {
       setProducto(null);
       return;
@@ -63,7 +64,7 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
       return;
     }
     reportarExito();
-    setError(null);
+    if (!conservarError) setError(null);
     const p = data as ProductoFicha | null;
     setProducto(p);
     if (!p) return;
@@ -89,6 +90,49 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
     // eslint-disable-next-line react-hooks/set-state-in-effect -- el setState ocurre al llegar la consulta
     void cargar();
   }, [cargar]);
+
+  /**
+   * Si una entrada o ajuste quedó sin respuesta, pregunta a la base si se
+   * guardó y lo avisa. Devuelve false si todavía no se puede registrar otro.
+   */
+  const aclararStock = useCallback(
+    async (id: string, alAbrirHoja = false): Promise<boolean> => {
+      const r = await revisarOperacion(id);
+      if (r.estado === "nada") return true;
+      if (r.estado === "sin-respuesta") {
+        if (alAbrirHoja) setError("Sin conexión: primero hay que saber si se guardó lo último que registraste. Intenta cuando vuelva el internet.");
+        return false;
+      }
+      if (r.estado === "guardada") {
+        setError(null);
+        setAviso(`Sí se guardó ${r.texto}. No hace falta repetirlo.`);
+      } else {
+        setAviso(null);
+        setError(`No se guardó ${r.texto}. Regístralo otra vez.`);
+      }
+      await cargar({ conservarError: true });
+      return false;
+    },
+    [cargar],
+  );
+
+  const productoId = producto?.id;
+  useEffect(() => {
+    if (!productoId) return;
+    const aclarar = () => void aclararStock(productoId);
+     
+    aclarar();
+    window.addEventListener("online", aclarar);
+    return () => window.removeEventListener("online", aclarar);
+  }, [productoId, aclararStock]);
+
+  async function abrirHoja(modo: ModoStock) {
+    if (!producto) return;
+    setAviso(null);
+    if (!(await aclararStock(producto.id, true))) return;
+    setHoja(modo);
+    void cargar(); // el stock pudo cambiar desde que se abrió la ficha
+  }
 
   // "?nuevo=1" solo sirve para el aviso: se quita para que recargar no lo repita.
   useEffect(() => {
@@ -264,10 +308,10 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
 
           {esGestor && !archivado && (
             <div className="grid grid-cols-3 gap-2">
-              <BotonAccion onClick={() => { setAviso(null); setHoja("entrada"); }} icono={<PackagePlus className="size-7" />} destacado>
+              <BotonAccion onClick={() => void abrirHoja("entrada")} icono={<PackagePlus className="size-7" />} destacado>
                 Entrada
               </BotonAccion>
-              <BotonAccion onClick={() => { setAviso(null); setHoja("ajuste"); }} icono={<SlidersHorizontal className="size-7" />}>
+              <BotonAccion onClick={() => void abrirHoja("ajuste")} icono={<SlidersHorizontal className="size-7" />}>
                 Ajustar
               </BotonAccion>
               <BotonAccion onClick={() => { setAviso(null); setEditando(true); }} icono={<Pencil className="size-7" />}>
@@ -420,7 +464,10 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
         <HojaStock
           modo={hoja}
           producto={producto}
-          alCerrar={() => setHoja(null)}
+          alCerrar={() => {
+            setHoja(null);
+            void aclararStock(producto.id);
+          }}
           alGuardar={(mensaje) => {
             setHoja(null);
             setAviso(mensaje);

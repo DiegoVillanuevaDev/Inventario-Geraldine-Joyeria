@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
+import { esErrorDeRed, quedoEnDuda, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { leerMonto } from "@/lib/caja/conteo";
 import { formatearDolares } from "@/lib/formato";
 import { MOTIVOS_AJUSTE, type ProductoFicha } from "@/lib/productos/formulario";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { mensajeError } from "../datos";
 import { Contador } from "../formulario-producto";
+import { anotarOperacion, olvidarOperacion, terminarEnvio } from "./operacion";
 
 export type ModoStock = "entrada" | "ajuste";
 type TipoAjuste = "restar" | "sumar" | "contar";
@@ -28,10 +30,16 @@ export function HojaStock({
   const [costo, setCosto] = useState(producto.costo_unitario === null ? "" : String(Number(producto.costo_unitario)));
   const [nota, setNota] = useState("");
   const [tipo, setTipo] = useState<TipoAjuste>("restar");
-  const [contado, setContado] = useState(String(Math.max(0, producto.stock_fisico)));
+  // null = aún no lo toca: muestra el stock al día aunque cambie mientras tanto.
+  const [contadoEscrito, setContado] = useState<string | null>(null);
+  const contado = contadoEscrito ?? String(Math.max(0, producto.stock_fisico));
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Un id por hoja: al reintentar, la base reconoce la misma operación. */
+  const [operacionId] = useState(() => crypto.randomUUID());
+  /** Se envió y no hubo respuesta: solo se puede reintentar lo mismo. */
+  const [enDuda, setEnDuda] = useState(false);
 
   const n = Number(cantidad);
   const cantidadValida = Number.isInteger(n) && n > 0;
@@ -51,22 +59,49 @@ export function HojaStock({
     setEnviando(true);
     setError(null);
     const supabase = supabaseNavegador();
+    const piezas = (c: number) => `${c} ${c === 1 ? "pieza" : "piezas"}`;
+    setContado(contado); // fijo: reintentar manda exactamente lo mismo
+    anotarOperacion({
+      id: operacionId,
+      productoId: producto.id,
+      texto:
+        modo === "entrada"
+          ? `la entrada de ${piezas(n)}`
+          : tipo === "contar"
+            ? `el conteo de ${piezas(Number(contado))}`
+            : `el ajuste de ${delta > 0 ? "+" : "−"}${piezas(Math.abs(delta))}`,
+    });
     const { error } =
       modo === "entrada"
         ? await supabase.rpc("registrar_entrada", {
             p_items: [{ producto_id: producto.id, cantidad: n, costo_unitario: typeof costoLeido === "number" ? costoLeido : null }],
             p_nota: nota.trim() || undefined,
+            p_operacion_id: operacionId,
           })
-        : await supabase.rpc("ajustar_stock", { p_producto_id: producto.id, p_delta: delta, p_motivo: motivoFinal });
+        : tipo === "contar"
+          ? await supabase.rpc("contar_stock", { p_producto_id: producto.id, p_contado: Number(contado), p_motivo: motivoFinal, p_operacion_id: operacionId })
+          : await supabase.rpc("ajustar_stock", { p_producto_id: producto.id, p_delta: delta, p_motivo: motivoFinal, p_operacion_id: operacionId });
+    terminarEnvio(operacionId);
     setEnviando(false);
+    if (error && quedoEnDuda(error)) {
+      if (esErrorDeRed(error)) reportarFalloDeRed();
+      setEnDuda(true);
+      setError("Sin conexión: no se sabe si se guardó. Toca Reintentar cuando vuelva el internet; no se duplica.");
+      return;
+    }
+    olvidarOperacion(producto.id);
+    setEnDuda(false);
     if (error) {
       setError(mensajeError(error));
       return;
     }
+    reportarExito();
     alGuardar(
       modo === "entrada"
         ? `Entraron ${n} ${n === 1 ? "pieza" : "piezas"}.${producto.es_grupal ? "" : " Quedan pendientes sus etiquetas."}`
-        : `Stock corregido: ahora hay ${quedara}.`,
+        : tipo === "contar"
+          ? `Conteo guardado: hay ${contado}.`
+          : "Stock corregido.",
     );
   }
 
@@ -83,6 +118,7 @@ export function HojaStock({
           </p>
         </div>
 
+        <fieldset disabled={enDuda || enviando} className="contents">
         {modo === "ajuste" && (
           <div className="grid grid-cols-3 gap-2" role="group" aria-label="Tipo de ajuste">
             {(
@@ -164,6 +200,8 @@ export function HojaStock({
           )
         )}
 
+        </fieldset>
+
         <p className="rounded-2xl bg-oro-claro p-4 text-xl">
           Quedará en <strong className="font-semibold">{quedara}</strong> {quedara === 1 ? "pieza" : "piezas"}
           {modo === "entrada" && typeof costoLeido === "number" && cantidadValida && (
@@ -180,10 +218,10 @@ export function HojaStock({
         <button
           type="button"
           onClick={guardar}
-          disabled={!valido || enviando}
+          disabled={enviando || (!valido && !enDuda)}
           className="flex min-h-16 items-center justify-center rounded-2xl bg-oro text-xl font-semibold text-white active:bg-oro-oscuro disabled:opacity-40"
         >
-          {enviando ? "Guardando…" : modo === "entrada" ? "Registrar entrada" : "Guardar ajuste"}
+          {enviando ? "Guardando…" : enDuda ? "Reintentar" : modo === "entrada" ? "Registrar entrada" : "Guardar ajuste"}
         </button>
       </div>
     </div>

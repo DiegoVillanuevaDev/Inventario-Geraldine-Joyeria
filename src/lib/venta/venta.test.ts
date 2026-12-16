@@ -7,6 +7,7 @@ import {
   cambio,
   errorDescuento,
   itemsParaVenta,
+  quitarVendido,
   piezas,
   sinStockSuficiente,
   totales,
@@ -67,6 +68,22 @@ describe("carrito", () => {
     const c = agregar(agregar([], aretes), aretes);
     expect(sinStockSuficiente(c).map((l) => l.producto.codigo)).toEqual(["ARE-001"]);
     expect(sinStockSuficiente(agregar([], producto("ARE-002", { disponible: 0 })))).toHaveLength(1);
+  });
+});
+
+describe("quitarVendido (venta en duda que sí se guardó)", () => {
+  const carrito = agregar(agregar([], producto("ANI-001"), 3), producto("ARE-001"));
+  it("el mismo carrito queda vacío", () => {
+    expect(quitarVendido(carrito, itemsParaVenta(carrito))).toEqual([]);
+  });
+  it("resta solo lo vendido y deja lo demás", () => {
+    expect(itemsParaVenta(quitarVendido(carrito, [{ producto_id: "id-ANI-001", cantidad: 2 }]))).toEqual([
+      { producto_id: "id-ARE-001", cantidad: 1 },
+      { producto_id: "id-ANI-001", cantidad: 1 },
+    ]);
+  });
+  it("si era de otra clienta no cambia nada", () => {
+    expect(quitarVendido(carrito, [{ producto_id: "id-COL-001", cantidad: 1 }])).toEqual(carrito);
   });
 });
 

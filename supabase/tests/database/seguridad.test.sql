@@ -1,7 +1,7 @@
 -- Tests: permisos y RLS por rol.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 insert into auth.users (id, aud, role, email) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 't-duena@test.local'),
@@ -63,6 +63,16 @@ select throws_ok($$select public.anular_venta('d0000000-0000-0000-0000-000000000
 select throws_ok($$insert into public.productos (codigo, nombre, precio_venta) values ('TST-003', 'c', 1)$$,
   '42501', null, 'la empleada no crea productos');
 reset role;
+
+-- ================================================================== velocidad
+-- es_personal()/es_gestor()/auth.uid() siempre dentro de (select …): si no, se
+-- llaman una vez por fila y las pantallas se vuelven lentas con los años.
+select is_empty($$
+  select schemaname, tablename, policyname from pg_policies
+  where schemaname in ('public', 'storage')
+    and regexp_replace(coalesce(qual, '') || coalesce(with_check, ''), 'SELECT (auth\.uid|(public\.)?es_(personal|gestor))\(\)', '', 'g')
+        ~ '(auth\.uid|es_(personal|gestor))\(\)'
+$$, 'las políticas revisan el permiso una vez por consulta');
 
 select * from finish();
 rollback;

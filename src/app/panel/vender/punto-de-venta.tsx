@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Camera, CheckCircle2, Gem, Minus, Plus, Receipt, Search, Trash2, X, XCircle } from "lucide-react";
 import { EscanerCamara } from "@/components/escaner-camara";
 import { normalizarCodigo } from "@/lib/codigos";
-import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
+import { esErrorDeRed, quedoEnDuda, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { formatearDolares } from "@/lib/formato";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { avisoEscaneo } from "@/lib/venta/aviso";
@@ -15,6 +15,7 @@ import {
   cambiarCantidad,
   itemsParaVenta,
   piezas,
+  quitarVendido,
   totales,
   type Carrito,
   type ProductoVenta,
@@ -24,6 +25,7 @@ import type { ResumenVenta } from "@/lib/venta/recibo";
 import { usePerfil } from "../sesion";
 import { Cobro, type DatosCobro, type ResultadoCobro } from "./cobro";
 import { useCatalogo, useMiniaturas, useTienda } from "./datos";
+import { VentaAnterior } from "./venta-anterior";
 
 const CLAVE_GUARDADO = "gery:pos:v1";
 
@@ -58,14 +60,61 @@ function Pos() {
   const [cobrando, setCobrando] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const contador = useRef(0);
+  /** Venta que quedó en duda y la base confirma que sí se guardó. */
+  const [anterior, setAnterior] = useState<ResumenVenta | null>(null);
+  const [revisando, setRevisando] = useState(false);
+  /** Id del cobro abierto: "Reintentar" ahí mismo reusa el id y no duplica. */
+  const intento = useRef<string | null>(null);
+  const enviando = useRef(false);
+  const carritoActual = useRef(inicial.carrito);
 
-  const guardar = useCallback((c: Carrito) => {
+  const guardar = useCallback(() => {
     try {
-      localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({ carrito: c, pendiente: pendiente.current }));
+      localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({ carrito: carritoActual.current, pendiente: pendiente.current }));
     } catch {}
   }, []);
 
-  useEffect(() => guardar(carrito), [carrito, guardar]);
+  useEffect(() => {
+    carritoActual.current = carrito;
+    guardar();
+  }, [carrito, guardar]);
+
+  const cambiarPendiente = useCallback(
+    (p: Pendiente | null) => {
+      pendiente.current = p;
+      intento.current = p?.id ?? null;
+      guardar();
+    },
+    [guardar],
+  );
+
+  /**
+   * Si un cobro anterior quedó en duda, pregunta a la base si se guardó. Es un
+   * paso aparte: nunca toca el carrito, que puede ser ya el de otra clienta.
+   */
+  const revisarPendiente = useCallback(async (): Promise<"nada" | "registrada" | "sin-respuesta"> => {
+    const previo = pendiente.current;
+    if (!previo || enviando.current) return "nada";
+    const { data, error } = await supabaseNavegador().rpc("venta_resumen", { p_venta_id: previo.id });
+    if (pendiente.current?.id !== previo.id || enviando.current) return "nada";
+    if (error) {
+      if (esErrorDeRed(error)) reportarFalloDeRed();
+      return "sin-respuesta";
+    }
+    reportarExito();
+    const venta = data as unknown as ResumenVenta | null;
+    if (!venta || venta.estado === "anulada") {
+      cambiarPendiente(null);
+      return "nada";
+    }
+    setCobrando(false);
+    setAnterior(venta);
+    return "registrada";
+  }, [cambiarPendiente]);
+
+  useEffect(() => {
+    void revisarPendiente();
+  }, [revisarPendiente]);
 
   // Con el catálogo recién cargado, refrescar precio y stock de lo que ya está en el carrito.
   const carritoVigente = useMemo(
@@ -113,7 +162,7 @@ function Pos() {
   );
 
   // Lector USB/Bluetooth: escribe muy rápido y termina con Enter.
-  const ocupado = cobrando || camara;
+  const ocupado = cobrando || camara || anterior !== null;
   useEffect(() => {
     if (ocupado) return;
     const detector = crearDetectorLector();
@@ -146,38 +195,19 @@ function Pos() {
       const supabase = supabaseNavegador();
       const items = itemsParaVenta(carritoVigente);
       const firma = JSON.stringify({ items, datos });
-      const falla = (e: unknown): ResultadoCobro => {
-        const sinConexion = esErrorDeRed(e);
-        if (sinConexion) reportarFalloDeRed();
-        const mensaje = sinConexion
-          ? "Sin conexión a internet."
-          : String((e as { message?: string })?.message ?? "No se pudo registrar la venta.");
-        return { ok: false, mensaje, sinConexion };
-      };
-      const terminar = (venta: ResumenVenta): ResultadoCobro => {
-        reportarExito();
-        pendiente.current = null;
-        setCarrito([]);
-        void recargar();
-        return { ok: true, venta };
-      };
+      const sinRespuesta: ResultadoCobro = { ok: false, mensaje: "Sin conexión: no se sabe si la venta se guardó.", sinConexion: true };
 
-      let id: string | null = null;
       const previo = pendiente.current;
-      if (previo) {
-        if (previo.firma === firma) {
-          id = previo.id; // reintento de la misma venta: la base no la duplica
-        } else {
-          // Cambió el carrito después de un intento sin respuesta: ¿se guardó aquel?
-          const { data, error } = await supabase.rpc("venta_resumen", { p_venta_id: previo.id });
-          if (error) return falla(error);
-          if (data) return terminar({ ...(data as unknown as ResumenVenta), repetida: true, advertencias: [] });
-        }
+      if (previo && !(intento.current === previo.id && previo.firma === firma)) {
+        // Quedó en duda un cobro de antes: primero se aclara ese.
+        const r = await revisarPendiente();
+        if (r === "registrada") return { ok: false, mensaje: "La venta anterior sí se guardó.", sinConexion: false };
+        if (r === "sin-respuesta") return sinRespuesta;
       }
-      id ??= crypto.randomUUID();
-      pendiente.current = { id, firma };
-      guardar(carritoVigente);
+      const id = pendiente.current?.id ?? crypto.randomUUID();
+      cambiarPendiente({ id, firma });
 
+      enviando.current = true;
       const { data, error } = await supabase.rpc("registrar_venta", {
         p_venta_id: id,
         p_items: items,
@@ -188,15 +218,43 @@ function Pos() {
         p_nota: datos.nota.trim() || undefined,
         p_monto_recibido: datos.montoRecibido ?? undefined,
       });
+      enviando.current = false;
+
       if (error) {
-        if (!esErrorDeRed(error)) pendiente.current = null; // la base la rechazó: no quedó nada
-        guardar(carritoVigente);
-        return falla(error);
+        if (esErrorDeRed(error)) reportarFalloDeRed();
+        // 23505: otro envío de esta misma venta se guardó mientras tanto.
+        if (quedoEnDuda(error) || error.code === "23505") return sinRespuesta;
+        cambiarPendiente(null); // la base la rechazó: no quedó nada
+        return { ok: false, mensaje: error.message || "No se pudo registrar la venta.", sinConexion: false };
       }
-      return terminar(data as unknown as ResumenVenta);
+      reportarExito();
+      cambiarPendiente(null);
+      const venta = data as unknown as ResumenVenta;
+      if (venta.estado === "anulada") {
+        return { ok: false, mensaje: `La venta ${venta.folio} ya se había anulado. Toca Reintentar para registrarla de nuevo.`, sinConexion: false };
+      }
+      setCarrito([]);
+      void recargar();
+      return { ok: true, venta };
     },
-    [carritoVigente, guardar, recargar],
+    [carritoVigente, cambiarPendiente, revisarPendiente, recargar],
   );
+
+  async function abrirCobro() {
+    if (pendiente.current) {
+      setRevisando(true);
+      const r = await revisarPendiente();
+      setRevisando(false);
+      if (r === "registrada") return;
+    }
+    intento.current = null; // cobro nuevo: no es un reintento del anterior
+    setCobrando(true);
+  }
+
+  function cerrarCobro() {
+    setCobrando(false);
+    void revisarPendiente();
+  }
 
   function vaciar() {
     if (carrito.length > 0 && window.confirm("¿Quitar todo del carrito?")) setCarrito([]);
@@ -339,11 +397,11 @@ function Pos() {
         <div className="sticky bottom-0 mt-auto border-t border-borde bg-superficie p-4">
           <button
             type="button"
-            disabled={carrito.length === 0}
-            onClick={() => setCobrando(true)}
+            disabled={carrito.length === 0 || revisando}
+            onClick={() => void abrirCobro()}
             className="flex min-h-20 w-full items-center justify-between rounded-2xl bg-oro px-6 text-2xl font-semibold text-white active:bg-oro-oscuro disabled:opacity-40"
           >
-            <span>Cobrar</span>
+            <span>{revisando ? "Un momento…" : "Cobrar"}</span>
             <span>{formatearDolares(t.total)}</span>
           </button>
         </div>
@@ -370,8 +428,21 @@ function Pos() {
           carrito={carritoVigente}
           tienda={tienda}
           cobrar={cobrar}
-          alCerrar={() => setCobrando(false)}
+          alCerrar={cerrarCobro}
           alNuevaVenta={() => setCobrando(false)}
+        />
+      )}
+
+      {anterior && (
+        <VentaAnterior
+          venta={anterior}
+          carrito={carritoVigente}
+          alTerminar={(quitar) => {
+            if (quitar) setCarrito((c) => quitarVendido(c, anterior.items));
+            cambiarPendiente(null);
+            setAnterior(null);
+            void recargar();
+          }}
         />
       )}
     </div>

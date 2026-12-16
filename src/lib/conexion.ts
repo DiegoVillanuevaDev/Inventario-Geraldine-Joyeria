@@ -62,3 +62,13 @@ export function esErrorDeRed(error: unknown) {
   const mensaje = String((error as { message?: string })?.message ?? error);
   return /failed to fetch|networkerror|network request failed|load failed/i.test(mensaje);
 }
+
+/**
+ * ¿El envío quedó en duda? Los rechazos de la base siempre traen un código
+ * (no se guardó nada). Sin código —se cortó el internet o el servidor no
+ * contestó bien— pudo haberse guardado: hay que reintentar con el mismo id o
+ * preguntar a la base, nunca mandarlo como algo nuevo.
+ */
+export function quedoEnDuda(error: { code?: string } | null | undefined) {
+  return Boolean(error) && !error?.code;
+}

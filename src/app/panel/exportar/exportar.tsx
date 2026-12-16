@@ -140,7 +140,7 @@ function Exportar() {
   const respaldo = () =>
     ejecutar("respaldo", async () => {
       const datos = await leerRespaldo(supabaseNavegador());
-      descargar(libroRespaldo(datos), nombreRespaldo(hoy), TIPO_XLSX);
+      descargar(await libroRespaldo(datos), nombreRespaldo(hoy), TIPO_XLSX);
       return "Respaldo descargado. Guárdalo también en Drive o mándatelo por correo.";
     });
 

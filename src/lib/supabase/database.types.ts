@@ -183,14 +183,14 @@ isOneToOne: false
                   ]
                 },"movimientos_inventario": {
                   Row: {
-                    "cantidad": number,"costo_unitario": number | null,"creado_en": string,"etiquetas_impresas_en": string | null,"fecha": string,"id": number,"importacion_id": string | null,"motivo": string | null,"producto_id": string,"tipo": string,"usuario_id": string | null,"venta_id": string | null
+                    "cantidad": number,"costo_unitario": number | null,"creado_en": string,"etiquetas_impresas_en": string | null,"fecha": string,"id": number,"importacion_id": string | null,"motivo": string | null,"operacion_id": string | null,"producto_id": string,"tipo": string,"usuario_id": string | null,"venta_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cantidad": number,"costo_unitario"?: number | null,"creado_en"?: string,"etiquetas_impresas_en"?: string | null,"fecha"?: string,"id"?: never,"importacion_id"?: string | null,"motivo"?: string | null,"producto_id": string,"tipo": string,"usuario_id"?: string | null,"venta_id"?: string | null
+                    "cantidad": number,"costo_unitario"?: number | null,"creado_en"?: string,"etiquetas_impresas_en"?: string | null,"fecha"?: string,"id"?: never,"importacion_id"?: string | null,"motivo"?: string | null,"operacion_id"?: string | null,"producto_id": string,"tipo": string,"usuario_id"?: string | null,"venta_id"?: string | null
                   }
                   Update: {
-                    "cantidad"?: number,"costo_unitario"?: number | null,"creado_en"?: string,"etiquetas_impresas_en"?: string | null,"fecha"?: string,"id"?: never,"importacion_id"?: string | null,"motivo"?: string | null,"producto_id"?: string,"tipo"?: string,"usuario_id"?: string | null,"venta_id"?: string | null
+                    "cantidad"?: number,"costo_unitario"?: number | null,"creado_en"?: string,"etiquetas_impresas_en"?: string | null,"fecha"?: string,"id"?: never,"importacion_id"?: string | null,"motivo"?: string | null,"operacion_id"?: string | null,"producto_id"?: string,"tipo"?: string,"usuario_id"?: string | null,"venta_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -554,7 +554,7 @@ isOneToOne: false
           }
           Functions: {
             "ajustar_stock":
-{ Args: { "p_delta": number,"p_motivo": string,"p_producto_id": string }; Returns: number
+{ Args: { "p_delta": number,"p_motivo": string,"p_operacion_id"?: string,"p_producto_id": string }; Returns: number
                            },
 "anular_venta":
 { Args: { "p_motivo"?: string,"p_venta_id": string }; Returns: Json
@@ -581,6 +581,9 @@ isOneToOne: false
                            },
 "confirmar_apartado":
 { Args: { "p_id": string }; Returns: undefined
+                           },
+"contar_stock":
+{ Args: { "p_contado": number,"p_motivo"?: string,"p_operacion_id"?: string,"p_producto_id": string }; Returns: number
                            },
 "crear_apartado":
 { Args: { "p_items": Json,"p_nombre": string,"p_nota"?: string,"p_whatsapp": string }; Returns: Json
@@ -626,8 +629,11 @@ isOneToOne: false
 "marcar_etiquetas_impresas":
 { Args: { "p_producto_ids": (string)[] }; Returns: number
                            },
+"operacion_repetida":
+{ Args: { "p_operacion_id": string }; Returns: boolean
+                           },
 "registrar_entrada":
-{ Args: { "p_fecha"?: string,"p_items": Json,"p_nota"?: string }; Returns: number
+{ Args: { "p_fecha"?: string,"p_items": Json,"p_nota"?: string,"p_operacion_id"?: string }; Returns: number
                            },
 "registrar_venta":
 { Args: { "p_canal"?: string,"p_descuento_tipo"?: string,"p_descuento_valor"?: number,"p_items": Json,"p_metodo_pago": string,"p_monto_recibido"?: number,"p_nota"?: string,"p_venta_id": string }; Returns: Json

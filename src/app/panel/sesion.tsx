@@ -1,5 +1,6 @@
 "use client";
 
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
@@ -30,10 +31,14 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   useEffect(() => {
     const supabase = supabaseNavegador();
     let vigente = true;
+    let lista = false;
 
     async function cargar() {
       try {
         const { data: usuario, error: errorUsuario } = await supabase.auth.getUser();
+        // Sin internet (o con el servidor caído) Supabase devuelve este error en
+        // vez de lanzarlo. La sesión sigue siendo válida: no es "salir".
+        if (isAuthRetryableFetchError(errorUsuario)) throw errorUsuario.status ? errorUsuario : new TypeError(errorUsuario.message);
         if (errorUsuario || !usuario.user) {
           if (vigente) setSesion({ estado: "sin-sesion" });
           return;
@@ -54,6 +59,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
           return;
         }
 
+        lista = true;
         const rol = perfil.rol as Rol;
         setSesion({
           estado: "lista",
@@ -62,17 +68,19 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
       } catch (e) {
         if (esErrorDeRed(e)) reportarFalloDeRed();
         if (vigente) {
-          setSesion({
-            estado: "error",
-            mensaje: esErrorDeRed(e)
-              ? "No hay conexión a internet."
-              : "No se pudo cargar tu cuenta. Intenta de nuevo.",
-          });
+          const mensaje = esErrorDeRed(e) ? "No hay conexión a internet." : "No se pudo cargar tu cuenta. Intenta de nuevo.";
+          // Quien ya estaba trabajando sigue en su pantalla: el aviso rojo basta.
+          setSesion((previa) => (previa.estado === "lista" ? previa : { estado: "error", mensaje }));
         }
       }
     }
 
     cargar();
+    // Si se abrió sin internet, al volver entra sola (sin tocar Reintentar).
+    const alVolver = () => {
+      if (!lista) void cargar();
+    };
+    window.addEventListener("online", alVolver);
 
     const { data: suscripcion } = supabase.auth.onAuthStateChange((evento) => {
       if (evento === "SIGNED_OUT") setSesion({ estado: "sin-sesion" });
@@ -80,6 +88,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
 
     return () => {
       vigente = false;
+      window.removeEventListener("online", alVolver);
       suscripcion.subscription.unsubscribe();
     };
   }, []);

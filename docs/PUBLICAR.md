@@ -68,7 +68,7 @@ npx supabase db push --remote
 > Sin `--remote` la CLI trabaja con la base **local** (Docker). La primera
 > línea de cada comando dice a dónde va: debe decir `project gery-collection`.
 
-Muestra las 11 migraciones y pide confirmar. Esto crea tablas, funciones,
+Muestra las migraciones de `supabase/migrations/` y pide confirmar. Esto crea tablas, funciones,
 seguridad (RLS), categorías, configuración de la tienda y los buckets de fotos
 y respaldos. **No** sube `seed.sql` (son datos de prueba) y así debe ser.
 

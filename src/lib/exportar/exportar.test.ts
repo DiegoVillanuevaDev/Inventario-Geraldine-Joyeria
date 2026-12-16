@@ -77,14 +77,14 @@ describe("archivos", () => {
 });
 
 describe("respaldo completo", () => {
-  it("una hoja por tabla más Léeme; JSON como texto y celdas largas recortadas", () => {
-    const bytes = libroRespaldo([
+  it("una hoja por tabla más Léeme; JSON como texto y celdas largas recortadas", async () => {
+    const bytes = await libroRespaldo([
       { tabla: "configuracion", filas: [{ clave: "meta_mensual", valor: { monto: 2000 } }] },
       { tabla: "importaciones", filas: [{ id: "x", errores: "a".repeat(40000) }] },
       { tabla: "perfiles", filas: [] },
     ]);
     const libro = XLSX.read(bytes, { type: "array" });
-    expect(libro.SheetNames).toEqual(["Léeme", "configuracion", "importaciones", "perfiles"]);
+    expect(libro.SheetNames).toEqual(["Léeme", "configuracion", "importaciones", "perfiles", "Restaurar"]);
     expect(libro.Sheets.configuracion.B2.v).toBe('{"monto":2000}');
     expect(String(libro.Sheets.importaciones.B2.v)).toMatch(/recortado\]$/);
     expect(libro.Sheets.Léeme.B5.v).toBe(1);

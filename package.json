@@ -18,6 +18,7 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "importar:revisar": "tsx scripts/revisar-excel.mts",
     "respaldo": "tsx scripts/respaldo.mts",
+    "restaurar": "tsx scripts/restaurar.mts",
     "usuario": "tsx scripts/usuario.mts",
     "demo:ventas": "docker exec -i supabase_db_gery-collection psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < scripts/dev/demo-ventas.sql",
     "demo:borrar": "docker exec -i supabase_db_gery-collection psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < scripts/dev/borrar-demo-ventas.sql"

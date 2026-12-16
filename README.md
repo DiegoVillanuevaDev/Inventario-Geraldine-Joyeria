@@ -103,7 +103,8 @@ Detalle en [docs/ARQUITECTURA.md §13](docs/ARQUITECTURA.md).
 movimientos del mes o de todo el historial, y un **respaldo completo** de toda
 la información. Publicada la app, se guarda solo un respaldo cada noche
 (90 días) que se descarga desde la misma pantalla. Detalle en
-[docs/ARQUITECTURA.md §11](docs/ARQUITECTURA.md).
+[docs/ARQUITECTURA.md §11](docs/ARQUITECTURA.md); para usar uno,
+[docs/RESTAURAR.md](docs/RESTAURAR.md).
 
 ## Cerrar la caja
 
@@ -139,6 +140,7 @@ Cada `git push` a `main` publica solo; las migraciones nuevas se suben antes con
 | `npm run db:types` | Genera los tipos TS del esquema (`src/lib/supabase/database.types.ts`) |
 | `npm run importar:revisar -- <archivo.xlsx> [fotos.zip]` | Revisa el Excel (y el zip) sin importar nada |
 | `npm run respaldo` | Hace el respaldo diario a mano y lo sube al bucket `respaldos` (usa `.env.local`; `-- --env .env.produccion` para producción) |
+| `npm run restaurar -- <respaldo.xlsx>` | Prepara el `.sql` para restaurar un respaldo (no toca ninguna base). Ver [docs/RESTAURAR.md](docs/RESTAURAR.md) |
 | `npm run usuario -- <lista\|crear\|clave\|desactivar\|activar>` | Usuarios del panel (no hay registro). Ver [docs/PUBLICAR.md §5](docs/PUBLICAR.md) |
 | `node scripts/generar-iconos.mjs` | Regenera los íconos de la app |
 | `npm run demo:ventas` | **Solo local:** crea ~4 meses de ventas de prueba "[demo]" para ver el Resumen |

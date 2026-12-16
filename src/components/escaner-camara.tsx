@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X, XCircle } from "lucide-react";
+import { crearFiltroLecturas } from "@/lib/venta/lecturas";
 
 type Lectura = { ok: boolean; mensaje: string };
 
@@ -11,12 +12,10 @@ type ClaseDetector = {
   getSupportedFormats(): Promise<string[]>;
 };
 
-const ESPERA_MISMO_CODIGO_MS = 1500;
-
 /**
  * Cámara a pantalla completa que lee QR (y códigos de barras si el navegador
- * puede). Se queda abierta para escanear varias piezas seguidas; el mismo
- * código se acepta otra vez después de 1.5 s (dos piezas de un stand).
+ * puede). Se queda abierta para escanear varias piezas seguidas. Cada etiqueta
+ * cuenta una vez mientras esté a la vista (ver crearFiltroLecturas).
  */
 export function EscanerCamara({
   alLeer,
@@ -38,7 +37,7 @@ export function EscanerCamara({
     let activo = true;
     let flujo: MediaStream | null = null;
     let temporizador: ReturnType<typeof setTimeout> | undefined;
-    let ultimo = { texto: "", ms: 0 };
+    const esNueva = crearFiltroLecturas();
     let n = 0;
 
     async function iniciar() {
@@ -73,9 +72,7 @@ export function EscanerCamara({
           const v = video.current;
           if (v.readyState >= 2) {
             const texto = await leer(v);
-            const ahora = performance.now();
-            if (texto && !(texto === ultimo.texto && ahora - ultimo.ms < ESPERA_MISMO_CODIGO_MS)) {
-              ultimo = { texto, ms: ahora };
+            if (texto && esNueva(texto, performance.now())) {
               const resultado = alLeerRef.current(texto);
               if (activo) setLectura({ ...resultado, n: ++n });
             }
@@ -127,7 +124,9 @@ export function EscanerCamara({
         )}
       </div>
       <div className="flex items-center justify-between gap-4 p-4">
-        <p className="text-lg text-white/80">Apunta al código QR de la etiqueta</p>
+        <p className="text-lg text-white/80">
+          {lectura?.ok ? "Para sumar otra igual, aparta la cámara y vuelve a apuntar" : "Apunta al código QR de la etiqueta"}
+        </p>
         <button
           type="button"
           onClick={alCerrar}
