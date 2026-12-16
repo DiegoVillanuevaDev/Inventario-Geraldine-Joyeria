@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, Clock, Loader2, MessageCircle, RefreshCw, ShoppingBag, Unlock, Wallet } from "lucide-react";
 import { enlaceWhatsApp, tiempoApartado } from "@/lib/catalogo/catalogo";
-import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
+import { useAlVolver } from "@/lib/al-volver";
+import { esErrorDeRed, quedoEnDuda, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { formatearDolares, formatearHora, ZONA_HORARIA } from "@/lib/formato";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import type { Carrito } from "@/lib/venta/carrito";
 import type { ResumenVenta } from "@/lib/venta/recibo";
-import { Cobro, type DatosCobro, type ResultadoCobro } from "../vender/cobro";
+import { Cobro, PRECIO_CAMBIO, type DatosCobro, type ResultadoCobro } from "../vender/cobro";
 import { useMiniaturas, useTienda } from "../vender/datos";
 
 type Item = { id: number; producto_id: string; codigo: string; nombre: string; precio: number; cantidad: number };
@@ -95,6 +96,7 @@ export function Apartados() {
     const t = window.setInterval(() => void cargar(), 60_000);
     return () => window.clearInterval(t);
   }, [cargar]);
+  useAlVolver(() => void cargar());
 
   const grupos = useMemo(() => {
     const g: Record<Pestana, Apartado[]> = { activos: [], vencidos: [], historial: [] };
@@ -161,8 +163,9 @@ export function Apartados() {
       if (!cobrando) return { ok: false, mensaje: "Sin apartado", sinConexion: false };
       const ventaId = sessionStorage.getItem(`gery:cobro-apartado:${cobrando.id}`) ?? crypto.randomUUID();
       sessionStorage.setItem(`gery:cobro-apartado:${cobrando.id}`, ventaId);
-      const { data, error } = await supabaseNavegador().rpc("vender_apartado", {
+      const { data, error } = await supabaseNavegador().rpc("cobrar_apartado", {
         p_apartado_id: cobrando.id,
+        p_total_esperado: datos.total,
         p_venta_id: ventaId,
         p_metodo_pago: datos.metodo,
         p_descuento_tipo: datos.descuento?.tipo,
@@ -171,16 +174,19 @@ export function Apartados() {
         p_monto_recibido: datos.montoRecibido ?? undefined,
       });
       if (error) {
-        const sinConexion = esErrorDeRed(error);
-        if (sinConexion) reportarFalloDeRed();
-        else sessionStorage.removeItem(`gery:cobro-apartado:${cobrando.id}`);
-        return { ok: false, mensaje: sinConexion ? "Sin conexión a internet." : error.message, sinConexion };
+        if (esErrorDeRed(error)) reportarFalloDeRed();
+        // En duda: se guarda el id, para que reintentar no cobre dos veces.
+        if (quedoEnDuda(error)) return { ok: false, mensaje: "Sin conexión: no se sabe si la venta se guardó.", sinConexion: true };
+        sessionStorage.removeItem(`gery:cobro-apartado:${cobrando.id}`);
+        const precioCambio = error.code === PRECIO_CAMBIO;
+        if (precioCambio) await cargar();
+        return { ok: false, mensaje: error.message, sinConexion: false, precioCambio };
       }
       reportarExito();
       sessionStorage.removeItem(`gery:cobro-apartado:${cobrando.id}`);
       return { ok: true, venta: data as unknown as ResumenVenta };
     },
-    [cobrando],
+    [cobrando, cargar],
   );
 
   if (cobrando) {
@@ -334,7 +340,7 @@ export function Apartados() {
                     type="button"
                     disabled={ocupado !== null}
                     onClick={() => setCobrando(a)}
-                    className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-oro px-5 text-lg font-semibold text-white active:bg-oro-oscuro"
+                    className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-oro-oscuro px-5 text-lg font-semibold text-white active:bg-cafe"
                   >
                     <Wallet className="size-6" /> Cobrar
                   </button>

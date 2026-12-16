@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Ban, ChevronLeft, ChevronRight, MessageCircle, ScanLine, X } from "lucide-react";
+import { useAlVolver, useHoy } from "@/lib/al-volver";
+import { useCerrarConAtras } from "@/lib/capa";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { guardarDiaEnUrl, useDiaDeUrl } from "@/lib/fecha-url";
 import { formatearDia, formatearDolares, formatearHora, hoySV, sumarDias } from "@/lib/formato";
@@ -18,7 +20,7 @@ type FilaVenta = {
   total: number | string;
   estado: "completada" | "anulada";
   origen: string;
-  venta_items: { codigo: string; nombre: string; cantidad: number }[];
+  v_venta_items: { codigo: string; nombre: string; cantidad: number }[];
   venta_pagos: { metodo: string }[];
 };
 
@@ -32,18 +34,40 @@ export function VentasDelDia() {
 }
 
 function Lista({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | null }) {
-  const hoy = hoySV();
-  const [dia, setDia] = useState(() => diaInicial ?? hoy);
+  const hoy = useHoy();
+  // null = hoy: a medianoche la pantalla pasa sola al día nuevo.
+  const [elegido, setElegido] = useState(diaInicial);
+  const dia = elegido ?? hoy;
+  return (
+    // key: cada día empieza de cero; lo que llegue tarde de otro día no se muestra.
+    <Dia
+      key={dia}
+      perfil={perfil}
+      dia={dia}
+      hoy={hoy}
+      irA={(d) => {
+        setElegido(d === hoy ? null : d);
+        guardarDiaEnUrl(d);
+      }}
+    />
+  );
+}
+
+function Dia({ perfil, dia, hoy, irA }: { perfil: Perfil; dia: string; hoy: string; irA: (dia: string) => void }) {
   const [ventas, setVentas] = useState<FilaVenta[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<string | null>(null);
 
-  const cargar = useCallback(async (d: string) => {
+  const ultimaCarga = useRef(0);
+
+  const cargar = useCallback(async () => {
+    const carga = ++ultimaCarga.current;
     const { data, error } = await supabaseNavegador()
       .from("ventas")
-      .select("id, numero, fecha, total, estado, origen, venta_items(codigo, nombre, cantidad), venta_pagos(metodo)")
-      .eq("dia", d)
+      .select("id, numero, fecha, total, estado, origen, v_venta_items(codigo, nombre, cantidad), venta_pagos(metodo)")
+      .eq("dia", dia)
       .order("numero", { ascending: false });
+    if (carga !== ultimaCarga.current) return; // ya se pidió otra más nueva
     if (error) {
       if (esErrorDeRed(error)) reportarFalloDeRed();
       setError("No se pudieron cargar las ventas.");
@@ -52,12 +76,13 @@ function Lista({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nu
     reportarExito();
     setError(null);
     setVentas(data as FilaVenta[]);
-  }, []);
+  }, [dia]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- el setState ocurre al llegar la consulta
-    void cargar(dia);
-  }, [dia, cargar]);
+    void cargar();
+  }, [cargar]);
+  useAlVolver(() => void cargar());
 
   const completadas = (ventas ?? []).filter((v) => v.estado === "completada");
   const total = completadas.reduce((s, v) => s + Number(v.total), 0);
@@ -68,7 +93,7 @@ function Lista({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nu
         <h1 className="font-marca text-3xl font-semibold text-cafe">Ventas</h1>
         <Link
           href="/panel/vender"
-          className="flex min-h-12 items-center gap-2 rounded-xl bg-oro px-4 text-lg font-semibold text-white active:bg-oro-oscuro"
+          className="flex min-h-12 items-center gap-2 rounded-xl bg-oro-oscuro px-4 text-lg font-semibold text-white active:bg-cafe"
         >
           <ScanLine className="size-5" /> Vender
         </Link>
@@ -77,11 +102,7 @@ function Lista({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nu
       <div className="flex items-center justify-between gap-2 rounded-2xl border border-borde bg-superficie p-2">
         <button
           type="button"
-          onClick={() => {
-            setVentas(null);
-            setDia(sumarDias(dia, -1));
-            guardarDiaEnUrl(sumarDias(dia, -1));
-          }}
+          onClick={() => irA(sumarDias(dia, -1))}
           aria-label="Día anterior"
           className="flex size-14 items-center justify-center rounded-xl active:bg-oro-claro"
         >
@@ -95,11 +116,7 @@ function Lista({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nu
         </div>
         <button
           type="button"
-          onClick={() => {
-            setVentas(null);
-            setDia(sumarDias(dia, 1));
-            guardarDiaEnUrl(sumarDias(dia, 1));
-          }}
+          onClick={() => irA(sumarDias(dia, 1))}
           disabled={dia >= hoy}
           aria-label="Día siguiente"
           className="flex size-14 items-center justify-center rounded-xl active:bg-oro-claro disabled:opacity-30"
@@ -115,7 +132,7 @@ function Lista({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nu
       <ul className="flex flex-col gap-2">
         {(ventas ?? []).map((v) => {
           const anulada = v.estado === "anulada";
-          const resumen = v.venta_items.map((i) => (i.cantidad > 1 ? `${i.cantidad}× ${i.nombre}` : i.nombre)).join(", ");
+          const resumen = v.v_venta_items.map((i) => (i.cantidad > 1 ? `${i.cantidad}× ${i.nombre}` : i.nombre)).join(", ");
           return (
             <li key={v.id}>
               <button
@@ -153,7 +170,7 @@ function Lista({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nu
           id={abierta}
           puedeAnular={perfil.esGestor}
           alCerrar={() => setAbierta(null)}
-          alAnular={() => void cargar(dia)}
+          alAnular={() => void cargar()}
         />
       )}
     </div>
@@ -176,8 +193,11 @@ function DetalleVenta({
   const [error, setError] = useState<string | null>(null);
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState("");
+  /** ¿Se devolvió el dinero en efectivo? null = falta contestar. */
+  const [devuelto, setDevuelto] = useState<boolean | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [telefono, setTelefono] = useState("");
+  useCerrarConAtras(alCerrar);
 
   const cargar = useCallback(async () => {
     const { data, error } = await supabaseNavegador().rpc("venta_resumen", { p_venta_id: id });
@@ -190,14 +210,27 @@ function DetalleVenta({
     void cargar();
   }, [cargar]);
 
+  // Una venta en efectivo de hoy deja de contar en la caja y ya: no hay nada que
+  // preguntar. En las demás, si se devolvió efectivo, sale de la caja de hoy.
+  const preguntar =
+    venta !== null && Number(venta.total) > 0 && !(venta.pagos[0]?.metodo === "efectivo" && hoySV(new Date(venta.fecha)) === hoySV());
+
   async function anular() {
     setEnviando(true);
-    const { error } = await supabaseNavegador().rpc("anular_venta", { p_venta_id: id, p_motivo: motivo.trim() });
+    const { error } = await supabaseNavegador().rpc("anular_venta", {
+      p_venta_id: id,
+      p_motivo: motivo.trim(),
+      p_devuelto_efectivo: preguntar && devuelto === true,
+    });
     setEnviando(false);
     if (error) {
+      if (esErrorDeRed(error)) reportarFalloDeRed();
+      // Con código: quizá el intento anterior sí llegó y ya está anulada.
+      else await cargar();
       setError(esErrorDeRed(error) ? "Sin conexión. Vuelve a intentarlo." : error.message);
       return;
     }
+    setError(null);
     setAnulando(false);
     alAnular();
     await cargar();
@@ -322,11 +355,30 @@ function DetalleVenta({
                   maxLength={200}
                   className="min-h-14 rounded-2xl border border-borde bg-white px-4 text-lg"
                 />
+                {preguntar && (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-lg font-semibold">¿Le devolviste el dinero en efectivo de la caja?</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[true, false].map((si) => (
+                        <button
+                          key={String(si)}
+                          type="button"
+                          aria-pressed={devuelto === si}
+                          onClick={() => setDevuelto(si)}
+                          className={`min-h-14 rounded-2xl border px-3 text-lg ${devuelto === si ? "border-cafe bg-cafe font-semibold text-white" : "border-borde bg-white"}`}
+                        >
+                          {si ? `Sí, ${formatearDolares(venta.total)}` : "No"}
+                        </button>
+                      ))}
+                    </div>
+                    {devuelto && <p className="text-tinta-suave">Se resta de la caja de hoy, para que cuadre.</p>}
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={anular}
-                    disabled={enviando || motivo.trim().length < 3}
+                    disabled={enviando || motivo.trim().length < 3 || (preguntar && devuelto === null)}
                     className="flex min-h-14 flex-1 items-center justify-center rounded-2xl bg-peligro text-lg font-semibold text-white disabled:opacity-40"
                   >
                     {enviando ? "Anulando…" : "Sí, anular"}

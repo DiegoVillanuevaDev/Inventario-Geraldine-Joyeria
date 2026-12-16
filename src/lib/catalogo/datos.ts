@@ -1,15 +1,20 @@
 /**
  * Datos del catálogo público, leídos en el servidor como visitante (anon) y
- * cacheados unos minutos: la web no consulta la base en cada visita. El stock
- * real se vuelve a comprobar al apartar (crear_apartado), así que un listado
- * con un minuto de atraso nunca aparta algo que no hay.
+ * cacheados: la web no consulta la base en cada visita. Al guardar un producto
+ * el panel borra esta copia (avisarCatalogo) y el cambio se ve enseguida; si el
+ * aviso no llega, se renueva sola (VIGENCIA). El stock y el precio se vuelven a
+ * comprobar al apartar, así que un listado atrasado nunca aparta algo que no hay
+ * ni a otro precio.
  */
 import { createClient } from "@supabase/supabase-js";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import type { Database } from "@/lib/supabase/database.types";
 import { todas } from "@/lib/supabase/todas";
 import { hoySV } from "@/lib/formato";
-import { agrupar, type FichaCatalogo, type ProductoCatalogo, type Tarjeta, type Tienda } from "./catalogo";
+import { ETIQUETA_CATALOGO, agrupar, type FichaCatalogo, type ProductoCatalogo, type Tarjeta, type Tienda } from "./catalogo";
+
+/** Se renueva cada minuto si hay visitas; tras 15 min sin visitas no se usa la copia vieja. */
+const VIGENCIA = { stale: 60, revalidate: 60, expire: 900 };
 
 function anonimo() {
   return createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
@@ -27,7 +32,8 @@ export async function obtenerTienda(): Promise<Tienda> {
 
 export async function obtenerProductos(): Promise<ProductoCatalogo[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife(VIGENCIA);
+  cacheTag(ETIQUETA_CATALOGO);
   const supabase = anonimo();
   const filas = await todas((desde, hasta) => supabase.rpc("catalogo_productos").order("codigo").range(desde, hasta));
   return filas.map((f) => ({ ...f, precio: Number(f.precio) }) as ProductoCatalogo);
@@ -35,7 +41,8 @@ export async function obtenerProductos(): Promise<ProductoCatalogo[]> {
 
 export async function obtenerFicha(codigo: string): Promise<FichaCatalogo | null> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife(VIGENCIA);
+  cacheTag(ETIQUETA_CATALOGO);
   const { data, error } = await anonimo().rpc("catalogo_producto", { p_codigo: codigo });
   if (error) throw new Error(`Catálogo: ${error.message}`);
   if (!data) return null;
@@ -51,6 +58,7 @@ export function urlSitio(): string {
 /** Tarjetas ya agrupadas (la fecha para "Nuevo" se fija al cachear). */
 export async function obtenerTarjetas(): Promise<Tarjeta[]> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife(VIGENCIA);
+  cacheTag(ETIQUETA_CATALOGO);
   return agrupar(await obtenerProductos(), hoySV());
 }

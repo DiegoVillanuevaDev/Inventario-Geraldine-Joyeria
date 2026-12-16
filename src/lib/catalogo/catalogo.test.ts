@@ -5,6 +5,7 @@ import {
   agrupar,
   codigoValido,
   enlaceWhatsApp,
+  actualizarBolsa,
   filtrar,
   filtrosAUrl,
   filtrosDeUrl,
@@ -76,6 +77,13 @@ describe("filtrar", () => {
     expect(filtrar(tarjetas, { ...FILTROS_VACIOS, hechaAMano: true }).map((t) => t.codigo)).toEqual(["ANI-001"]);
   });
 
+  it("con filtro, la tarjeta enseña la variante que cumple", () => {
+    const modelo = { modelo: "Aretes Luna", modelo_slug: "aretes-luna" };
+    const luna = agrupar([p("ARE-010", { ...modelo, precio: 18, fotos: ["cara.webp"] }), p("ARE-011", { ...modelo, precio: 8, fotos: ["barata.webp"] })], HOY);
+    expect(filtrar(luna, { ...FILTROS_VACIOS, precio: "hasta10" })[0]).toMatchObject({ codigo: "ARE-011", foto: "barata.webp", precioMin: 8, precioMax: 8, nombre: "Producto ARE-011" });
+    expect(filtrar(luna, FILTROS_VACIOS)[0]).toMatchObject({ codigo: "ARE-010", precioMin: 8, precioMax: 18, nombre: "Aretes Luna" });
+  });
+
   it("búsqueda sin acentos y orden", () => {
     expect(filtrar(tarjetas, { ...FILTROS_VACIOS, q: "corazon" }).map((t) => t.codigo)).toEqual(["COL-001"]);
     expect(filtrar(tarjetas, { ...FILTROS_VACIOS, q: "ojo tigre" }).map((t) => t.codigo)).toEqual(["ANI-001"]);
@@ -93,6 +101,12 @@ describe("filtrar", () => {
 
 describe("bolsa", () => {
   const item = (codigo: string, cantidad: number, disponible = 5) => ({ codigo, nombre: codigo, precio: 10, foto: null, cantidad, disponible });
+
+  it("pone al día el precio sin tocar cuántas eligió", () => {
+    const b = actualizarBolsa([item("ARE-001", 2), item("COL-001", 1)], [{ codigo: "ARE-001", nombre: "Aretes", precio: 12, disponible: 3 }]);
+    expect(b[0]).toMatchObject({ precio: 12, cantidad: 2, disponible: 3 });
+    expect(b[1].precio).toBe(10);
+  });
 
   it("suma la misma pieza y respeta disponible y máximo 3", () => {
     let r = agregarABolsa([], item("ARE-001", 1, 2));

@@ -216,7 +216,7 @@ export function FormularioProductoUI({
         <button
           type="submit"
           disabled={guardando}
-          className="flex min-h-16 flex-1 items-center justify-center rounded-2xl bg-oro text-xl font-semibold text-white active:bg-oro-oscuro disabled:opacity-50"
+          className="flex min-h-16 flex-1 items-center justify-center rounded-2xl bg-oro-oscuro text-xl font-semibold text-white active:bg-cafe disabled:opacity-50"
         >
           {guardando ? "Guardando…" : nuevo ? "Crear producto" : "Guardar cambios"}
         </button>
@@ -320,7 +320,7 @@ function Pastilla({ activa, onClick, children }: { activa: boolean; onClick: () 
       type="button"
       onClick={onClick}
       aria-pressed={activa}
-      className={`min-h-12 rounded-full border px-4 ${activa ? "border-oro-oscuro bg-oro text-white" : "border-borde bg-white"}`}
+      className={`min-h-12 rounded-full border px-4 ${activa ? "border-oro-oscuro bg-oro-oscuro text-white" : "border-borde bg-white"}`}
     >
       {children}
     </button>

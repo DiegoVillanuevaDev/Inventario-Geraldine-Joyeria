@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esErrorDeRed, quedoEnDuda } from "./conexion";
+import { esErrorDeRed, esperaMaxima, quedoEnDuda } from "./conexion";
 
 describe("quedoEnDuda", () => {
   it("sin código pudo haberse guardado", () => {
@@ -14,5 +14,12 @@ describe("quedoEnDuda", () => {
 
 it("esErrorDeRed reconoce el fallo de fetch", () => {
   expect(esErrorDeRed({ message: "TypeError: Failed to fetch" })).toBe(true);
+  expect(esErrorDeRed({ message: "TimeoutError: signal timed out" })).toBe(true);
   expect(esErrorDeRed({ message: "El carrito está vacío" })).toBe(false);
+});
+
+it("las fotos tienen más tiempo que una consulta", () => {
+  expect(esperaMaxima("https://x.supabase.co/rest/v1/rpc/cobrar_venta", "POST")).toBe(15_000);
+  expect(esperaMaxima("https://x.supabase.co/rest/v1/v_productos")).toBe(30_000);
+  expect(esperaMaxima("https://x.supabase.co/storage/v1/object/productos/a.webp")).toBe(120_000);
 });

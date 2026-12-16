@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChartColumn, ChevronRight, DatabaseBackup, FileSpreadsheet, Gem, ScanLine, ShoppingBag, Tag, Wallet, type LucideIcon } from "lucide-react";
+import { useAlVolver } from "@/lib/al-volver";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { formatearDolares, formatearFechaLarga, saludo } from "@/lib/formato";
@@ -15,9 +16,11 @@ export function Inicio() {
   const [resumen, setResumen] = useState<ResumenHoy | null>(null);
   const [apartados, setApartados] = useState<{ total: number; vencidos: number } | null>(null);
 
-  useEffect(() => {
+  const ultimaCarga = useRef(0);
+
+  const cargar = useCallback(() => {
     if (!perfil) return;
-    let vigente = true;
+    const carga = ++ultimaCarga.current;
     supabaseNavegador()
       .rpc("resumen_caja")
       .then(({ data, error }) => {
@@ -27,22 +30,22 @@ export function Inicio() {
         }
         reportarExito();
         const r = data as { total_ventas: number | string; num_ventas: number };
-        if (vigente) setResumen({ total: formatearDolares(r.total_ventas), ventas: r.num_ventas });
+        if (carga === ultimaCarga.current) setResumen({ total: formatearDolares(r.total_ventas), ventas: r.num_ventas });
       });
     supabaseNavegador()
       .from("apartados")
       .select("expira_en, estado")
       .in("estado", ["pendiente", "confirmado"])
       .then(({ data }) => {
-        if (!vigente || !data) return;
+        if (carga !== ultimaCarga.current || !data) return;
         const ahora = Date.now();
         const vencidos = data.filter((a) => a.estado === "pendiente" && new Date(a.expira_en).getTime() <= ahora).length;
         setApartados({ total: data.length - vencidos, vencidos });
       });
-    return () => {
-      vigente = false;
-    };
   }, [perfil]);
+
+  useEffect(cargar, [cargar]);
+  useAlVolver(cargar);
 
   if (!perfil) return null;
 
@@ -165,7 +168,7 @@ function BotonPrincipal({
       className={[
         "flex min-h-40 flex-col items-center justify-center gap-3 rounded-3xl border p-6 text-center shadow-sm transition-transform active:scale-[0.98] md:min-h-64",
         destacado
-          ? "col-span-2 border-oro-oscuro bg-oro text-white active:bg-oro-oscuro landscape:md:col-span-1"
+          ? "col-span-2 border-oro-oscuro bg-oro-oscuro text-white active:bg-cafe landscape:md:col-span-1"
           : "border-borde bg-superficie text-cafe active:bg-oro-claro",
       ].join(" ")}
     >

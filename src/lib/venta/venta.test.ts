@@ -98,6 +98,14 @@ describe("totales y descuentos (igual que registrar_venta)", () => {
     expect(totales(c, { tipo: "monto", valor: 2.5 })).toEqual({ subtotal: 22.5, descuento: 2.5, total: 20 });
   });
 
+  it("redondea el porcentaje igual que Postgres, sin errores de flotante", () => {
+    const con = (precio: number) => [{ ...c[0], cantidad: 1, producto: { ...c[0].producto, precio_venta: precio } }];
+    // 8.10 × 15 % = 1.215 → 1.22 (en flotante 1.2149999…)
+    expect(totales(con(8.1), { tipo: "porcentaje", valor: 15 }).descuento).toBe(1.22);
+    expect(totales(con(1.15), { tipo: "porcentaje", valor: 50 }).descuento).toBe(0.58);
+    expect(totales(con(10), { tipo: "monto", valor: 1.005 }).descuento).toBe(1.01);
+  });
+
   it("descuento en porcentaje redondeado a centavos", () => {
     expect(totales(c, { tipo: "porcentaje", valor: 15 })).toEqual({ subtotal: 22.5, descuento: 3.38, total: 19.12 });
   });

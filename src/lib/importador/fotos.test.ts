@@ -34,6 +34,13 @@ describe("planificarFotos", () => {
     ]);
   });
 
+  it("avisa si dos fotos del zip se llaman igual y usa la primera", () => {
+    const plan = planificarFotos([productos[0]], ["A/ARE-001-1.jpg", "B/ARE-001-1.JPG", "A/ARE-001-2.jpg"]);
+    expect(plan.tareas[0].entradaZip).toBe("A/ARE-001-1.jpg");
+    expect(plan.problemas).toHaveLength(1);
+    expect(plan.problemas[0].mensaje).toContain("dos fotos llamadas");
+  });
+
   it("salta las fotos ya subidas (re-importar no duplica)", () => {
     const plan = planificarFotos(productos, zip, new Set(["ARE-001/ARE-001-1.webp"]));
     expect(plan.yaSubidas).toBe(1);

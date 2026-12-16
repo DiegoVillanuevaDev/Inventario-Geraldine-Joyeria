@@ -100,7 +100,10 @@ La columna "Etiqueta" del .xlsx manda sobre el default de la categoría.
 ### Seguridad
 - `anon`: sin acceso en fase 1. `authenticated` sin perfil activo: no ve nada.
 - `duena` / `admin`: gestionan catálogo, inventario, anulaciones y caja.
-- `empleada` (fase 4): vende, no edita catálogo ni anula.
+- `empleada` (fase 4): vende, no edita catálogo ni anula. Tampoco lee costos,
+  márgenes ni proveedores, ni siquiera consultando la base directo: las tablas
+  con costo son solo para dueña/admin y el resto del panel lee `v_productos`,
+  `v_movimientos` y `v_venta_items`, que los ocultan.
 - Inventario, ventas y caja solo se escriben con funciones `SECURITY DEFINER`.
 - En las políticas, `(select public.es_personal())`, nunca la función suelta:
   así se evalúa una vez por consulta y no una por fila (lo revisa un test).
@@ -194,23 +197,33 @@ Para revisar un Excel sin importar nada:
   Cada cobro usa un id generado en la tablet; si no hay respuesta, ese id se
   guarda y "Reintentar" reusa el mismo, así `registrar_venta` nunca duplica.
   Si el carrito cambió tras un intento sin respuesta, primero se consulta si
-  aquel se registró.
+  aquel se registró. Ninguna petición espera para siempre (`fetchConLimite`:
+  15 s al guardar, 30 s al leer, 2 min con fotos).
+- **Se cobra lo que se ve:** la tablet manda el total de la pantalla
+  (`cobrar_venta`, `cobrar_apartado`, `apartar`). Si el precio cambió mientras
+  tanto, la base responde `GC001`, no guarda nada y la pantalla enseña el nuevo.
 - **Recibo:** enlace `wa.me` con el texto del recibo (con o sin número).
 - **Ventas del día** (`/panel/ventas`): lista por día, detalle, reenviar recibo
-  y anular con motivo (solo dueña/admin; las piezas vuelven al stock).
+  y anular con motivo (solo dueña/admin; las piezas vuelven al stock). Al anular
+  una venta de otro día pregunta si se devolvió el dinero en efectivo: si sí,
+  queda como devolución en la caja de **hoy**.
 
 ## 7. Caja (`/panel/caja`)
 
 - **Resumen en vivo** del día (`resumen_caja`): total, número de ventas,
   promedio, anuladas y totales por método. Las ventas importadas no cuentan.
-- **Cuadre de efectivo:** fondo inicial (opcional) + ventas en efectivo =
-  "debe haber". El contado es opcional: se escribe el total o se cuenta por
+- **Cuadre de efectivo:** fondo inicial (opcional) + ventas en efectivo +
+  ingresos − gastos, retiros y devoluciones = "debe haber". El contado es opcional: se escribe el total o se cuenta por
   billete y moneda (suma en centavos enteros). Muestra "Cuadra", "Sobran" o
   "Faltan".
+- **Gastos, retiros e ingresos** (`caja_movimientos`,
+  `registrar_movimiento_caja`): cualquiera del personal los anota hoy; en días
+  pasados, y para quitarlos, solo dueña/admin. No se borran: se anulan.
 - **Cerrar** (solo dueña/admin) guarda una foto del resumen en `cierres_caja`.
   Se puede **volver a cerrar** el mismo día: cada cierre es una fila nueva, el
   vigente es el más reciente y nada se sobrescribe. Si hubo ventas o
-  anulaciones después del último cierre, la pantalla avisa.
+  movimientos después del último cierre, la pantalla avisa; si entran mientras
+  se cuenta, `cerrar_caja` lo rechaza y enseña la cifra nueva.
 - Navegación por días (`?dia=YYYY-MM-DD`, también en Ventas) y resumen del
   cierre por WhatsApp.
 
@@ -288,8 +301,9 @@ crearlo); el QR va dibujado en vectores y contiene **solo el código**.
   página). En carta, los stands salen en su propia hoja de 10 (4 × 2″).
   Se puede **saltar** las ya usadas de una hoja empezada y poner **bordes** para
   probar en papel normal. Se imprime a tamaño real (100 %).
-- **Marcar como impresas** (`marcar_etiquetas_impresas`) solo después de que
-  salieron bien: llena `etiquetas_impresas_en` de las entradas pendientes.
+- **Ya están pegadas** (`marcar_etiquetas_pegadas`) solo después de que salieron
+  bien: descuenta las que se imprimieron de cada pieza, de la entrada más vieja a
+  la más nueva. Si se imprimen 2 de 5, quedan 3 pendientes.
 - Lógica en `src/lib/etiquetas/` (reparto en páginas, QR y PDF, con tests; el
   test lee el QR de vuelta con jsQR).
 
@@ -329,8 +343,9 @@ Prioridad: **importar → vender → cerrar caja**, usable en tablet.
 
 ## 13. Fase 2: catálogo público y apartados
 
-**Dónde:** el catálogo vive en la raíz (`/`) y cada pieza en `/p/CODIGO` (el QR
-de la etiqueta y el de la vitrina llevan ahí). El panel sigue en `/panel`; el
+**Dónde:** el catálogo vive en la raíz (`/`) y cada pieza en `/p/CODIGO`. El QR
+de la vitrina lleva al catálogo; el de las etiquetas es solo para vender (contiene
+el código, no un enlace). El panel sigue en `/panel`; el
 proxy de sesión solo corre en `/panel` y `/login`.
 
 **Qué se publica:** producto `activo`, con stock **disponible** > 0 y al menos
@@ -339,14 +354,18 @@ está `aprobada`. Nunca salen costos, proveedores ni notas.
 
 **Cómo lee la web:** el visitante (`anon`) no puede leer ninguna tabla. Solo
 puede llamar cuatro funciones `SECURITY DEFINER`: `catalogo_tienda`,
-`catalogo_productos`, `catalogo_producto(codigo)` y `crear_apartado`. Las
-páginas las llaman en el servidor con `'use cache'` (`cacheLife("minutes")`):
-se regeneran cada minuto, así que un cambio de precio o de foto tarda ~1 min en
-verse. Las ~240 fichas se prerenderizan en el build (`generateStaticParams`);
+`catalogo_productos`, `catalogo_producto(codigo)` y `apartar` (con
+`crear_apartado` por debajo). Las páginas las llaman en el servidor con
+`'use cache'` y la etiqueta `catalogo`. Al guardar un producto, su stock o sus
+fotos, el panel avisa a `/api/catalogo` (solo dueña/admin) y la web lo enseña en
+la siguiente visita. Sin aviso (una venta, o si falló) se renueva sola: cada
+minuto si hay visitas y nunca con una copia de más de 15 min. Un código que no
+existe enseña "no encontrada" con `noindex`, aunque la respuesta HTTP es 200
+(Next ya empezó a mandar la página). Las ~240 fichas se prerenderizan en el build (`generateStaticParams`);
 las demás se generan al primer visitante. `disponible` se muestra con tope 10.
 
 **Agrupar por Modelo:** las variantes de un mismo `modelo` son una sola tarjeta
-("Desde $X", "3 opciones"); en la ficha se eligen por foto y color.
+("Desde $X", "3 opciones"); al filtrar, la tarjeta enseña la variante que cumple. En la ficha se eligen por foto y color.
 
 **Filtros:** categoría, precio (rangos), piedra natural / circonia, hecho a
 mano, búsqueda sin acentos y orden. Todo en el navegador sobre la lista ya
@@ -363,7 +382,8 @@ También hay `robots.txt`, `sitemap.xml` y datos estructurados `Product`.
 ### Apartados
 
 - La clienta junta hasta **3 piezas** en "Mi apartado" (se guarda en su
-  navegador), pone nombre y WhatsApp y toca **Apartar**. `crear_apartado`
+  navegador), pone nombre y WhatsApp y toca **Apartar**. Al abrir
+  "Mi apartado" los precios se ponen al día. `apartar`
   bloquea los productos, vuelve a comprobar lo disponible y reserva **al
   instante** por `configuracion.horas_apartado` (24 h).
 - Límites contra bromas: 1 apartado vigente por número, 3 por hora por conexión
@@ -376,7 +396,7 @@ También hay `robots.txt`, `sitemap.xml` y datos estructurados `Product`.
   reservado`. El POS muestra "Apartada" y avisa si se vende una pieza apartada
   a otra persona (se permite, como el resto de avisos de stock).
 - **Panel → Apartados de la web** (también en el inicio): Activos / Vencidos /
-  Historial; Cobrar (la pantalla de cobro de siempre → `vender_apartado`, que
+  Historial; Cobrar (la pantalla de cobro de siempre → `cobrar_apartado`, que
   usa `registrar_venta` con precios vigentes, canal `web`, origen `apartado` y
   `ventas.apartado_id`), Confirmar, Liberar y "Liberar todos" los vencidos.
 - La ficha del apartado avisa si el precio cambió desde que se apartó.

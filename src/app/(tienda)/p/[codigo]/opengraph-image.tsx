@@ -29,7 +29,7 @@ export default async function Imagen({ params }: { params: Promise<{ codigo: str
             <div style={{ fontSize: f && f.nombre.length > 40 ? 44 : 54, lineHeight: 1.15, color: "#5a3e2b" }}>{f?.nombre ?? "Catálogo"}</div>
             {f && <div style={{ fontSize: 64, fontWeight: 700, marginTop: 20 }}>{formatearDolares(f.precio)}</div>}
           </div>
-          <div style={{ display: "flex", fontSize: 26, color: "#ffffff", background: "#b08d57", padding: "14px 26px", borderRadius: 999, alignSelf: "flex-start" }}>
+          <div style={{ display: "flex", fontSize: 26, color: "#ffffff", background: "#8c6c3d", padding: "14px 26px", borderRadius: 999, alignSelf: "flex-start" }}>
             Apártalo y recógelo en tienda
           </div>
         </div>
@@ -42,7 +42,7 @@ export default async function Imagen({ params }: { params: Promise<{ codigo: str
     const { default: sharp } = await import("sharp");
     const jpeg = await sharp(Buffer.from(await png.arrayBuffer())).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
     return new Response(new Uint8Array(jpeg), {
-      headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600, s-maxage=86400" },
+      headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=900, s-maxage=900" },
     });
   } catch {
     return png;

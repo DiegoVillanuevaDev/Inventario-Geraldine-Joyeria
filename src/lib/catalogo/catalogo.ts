@@ -3,6 +3,9 @@
  * y enlaces de WhatsApp. Funciones puras (con tests).
  */
 
+/** Con qué nombre se guardan en la web los datos del catálogo (cacheTag). */
+export const ETIQUETA_CATALOGO = "catalogo";
+
 export type ProductoCatalogo = {
   codigo: string;
   nombre: string;
@@ -109,7 +112,11 @@ export const FILTROS_VACIOS: Filtros = { categoria: null, precio: null, piedra: 
 
 const sinAcentos = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Una tarjeta pasa si alguna de sus variantes cumple todos los filtros. */
+/**
+ * Una tarjeta pasa si alguna de sus variantes cumple todos los filtros. Enseña
+ * la foto, el precio y el enlace de las que cumplen: al filtrar "menos de $10"
+ * no se abre la variante de $18.
+ */
 export function filtrar(tarjetas: Tarjeta[], f: Filtros): Tarjeta[] {
   const rango = RANGOS_PRECIO.find((r) => r.id === f.precio);
   const palabras = sinAcentos(f.q.trim()).split(/\s+/).filter(Boolean);
@@ -121,7 +128,22 @@ export function filtrar(tarjetas: Tarjeta[], f: Filtros): Tarjeta[] {
     (!palabras.length ||
       palabras.every((w) => sinAcentos(`${v.codigo} ${v.nombre} ${v.modelo ?? ""} ${v.categoria_nombre} ${v.piedra_nombre ?? ""} ${v.material ?? ""}`).includes(w)));
 
-  const resultado = tarjetas.filter((t) => t.variantes.some(pasa));
+  const resultado = tarjetas.flatMap((t) => {
+    const cumplen = t.variantes.filter(pasa);
+    if (cumplen.length === 0) return [];
+    if (cumplen.length === t.variantes.length) return [t];
+    const precios = cumplen.map((v) => v.precio);
+    return [
+      {
+        ...t,
+        nombre: cumplen.length === 1 ? cumplen[0].nombre : t.nombre,
+        codigo: cumplen[0].codigo,
+        foto: cumplen[0].fotos[0],
+        precioMin: Math.min(...precios),
+        precioMax: Math.max(...precios),
+      },
+    ];
+  });
   const orden = [...resultado];
   if (f.orden === "precio_asc") orden.sort((a, b) => a.precioMin - b.precioMin || a.nombre.localeCompare(b.nombre));
   else if (f.orden === "precio_desc") orden.sort((a, b) => b.precioMax - a.precioMax || a.nombre.localeCompare(b.nombre));
@@ -166,6 +188,15 @@ export function filtrosAUrl(f: Filtros): string {
 export const MAX_PIEZAS_APARTADO = 3;
 
 export type ItemBolsa = { codigo: string; nombre: string; precio: number; foto: string | null; cantidad: number; disponible: number };
+
+/** Pone al día precio, nombre y disponible de lo que ya estaba elegido. */
+export function actualizarBolsa(bolsa: ItemBolsa[], actuales: Pick<ItemBolsa, "codigo" | "nombre" | "precio" | "disponible">[]): ItemBolsa[] {
+  const porCodigo = new Map(actuales.map((a) => [a.codigo, a]));
+  return bolsa.map((i) => {
+    const a = porCodigo.get(i.codigo);
+    return a ? { ...i, nombre: a.nombre, precio: a.precio, disponible: a.disponible } : i;
+  });
+}
 
 export const piezasEnBolsa = (bolsa: ItemBolsa[]) => bolsa.reduce((s, i) => s + i.cantidad, 0);
 

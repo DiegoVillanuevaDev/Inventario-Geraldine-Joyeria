@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  cierreDesactualizado,
+  cambioTrasCierre,
   cuadre,
+  efectivoEsperado,
   leerMonto,
   metodosConMonto,
+  montoConSigno,
   textoCierre,
   textoCuadre,
   totalConteo,
@@ -59,7 +61,11 @@ const resumen: ResumenCaja = {
   ticket_promedio: "25.10",
   fondo_inicial: "20.00",
   efectivo_ventas: "50.30",
+  devuelto_otro_dia: 0,
+  efectivo_entradas: 0,
+  efectivo_salidas: 0,
   efectivo_esperado: "70.30",
+  movimientos: [],
   cierre: null,
 };
 
@@ -72,6 +78,8 @@ const cierre: CierreCaja = {
   totales_por_metodo: resumen.totales_por_metodo,
   fondo_inicial: "20.00",
   efectivo_ventas: "50.30",
+  efectivo_entradas: 0,
+  efectivo_salidas: 0,
   efectivo_esperado: "70.30",
   efectivo_contado: "68.30",
   diferencia: "-2.00",
@@ -85,11 +93,20 @@ describe("resumen del día", () => {
     expect(metodosConMonto(resumen).map((m) => m.nombre)).toEqual(["Efectivo", "Transferencia"]);
   });
 
-  it("detecta ventas después del último cierre", () => {
-    expect(cierreDesactualizado(resumen)).toBe(false);
-    expect(cierreDesactualizado({ ...resumen, cierre })).toBe(false);
-    expect(cierreDesactualizado({ ...resumen, num_ventas: 4, total_ventas: "90.30", cierre })).toBe(true);
-    expect(cierreDesactualizado({ ...resumen, num_anuladas: 2, cierre })).toBe(true);
+  it("dice si lo que cambió después del cierre toca el efectivo", () => {
+    expect(cambioTrasCierre(resumen)).toBeNull();
+    expect(cambioTrasCierre({ ...resumen, cierre })).toBeNull();
+    expect(cambioTrasCierre({ ...resumen, efectivo_esperado: 65.3, cierre })).toBe("efectivo");
+    expect(cambioTrasCierre({ ...resumen, num_ventas: 4, total_ventas: "90.30", cierre })).toBe("ventas");
+    expect(cambioTrasCierre({ ...resumen, num_anuladas: 2, cierre })).toBe("ventas");
+  });
+
+  it("gastos, retiros e ingresos cambian lo que debe haber", () => {
+    expect(efectivoEsperado({ efectivo_ventas: "50.30", efectivo_entradas: "10.00", efectivo_salidas: "25.10" }, 20)).toBe(55.2);
+    expect(montoConSigno({ tipo: "gasto", monto: 5 })).toBe("−$5.00");
+    expect(montoConSigno({ tipo: "ingreso", monto: "10.00" })).toBe("+$10.00");
+    const movimientos = [{ id: "m1", tipo: "retiro" as const, monto: "20.00", motivo: "Al banco", creado_en: "", venta_id: null }];
+    expect(textoCierre({ ...resumen, movimientos }, null, "Gery Collection", "Lunes")).toContain("• Al banco: −$20.00");
   });
 
   it("texto del cierre para WhatsApp", () => {

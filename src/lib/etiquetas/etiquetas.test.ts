@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import jsQR from "jsqr";
 import { PDFDocument } from "pdf-lib";
-import { HOJAS, PULGADA, contar, planificar, type ItemEtiqueta } from "./formatos";
+import { HOJAS, LIMITES_TERMICA, PULGADA, contar, medidaTermica, planificar, type ItemEtiqueta } from "./formatos";
 import { generarPdf } from "./pdf";
 import { matrizQR } from "./qr";
 
@@ -47,6 +47,17 @@ describe("planificar", () => {
     const paginas = planificar([pieza("ARE-001", 3)], { formato: "carta30", saltar: 28 });
     expect(paginas.map((p) => p.etiquetas.length)).toEqual([2, 1]);
     expect(paginas[0].etiquetas[0].x).toBeCloseTo(HOJAS.carta30.margenIzq + 1 * HOJAS.carta30.pasoX);
+  });
+
+  it("saltar también en la hoja de stands", () => {
+    const paginas = planificar([stand("ANI-001"), stand("ANI-002")], { formato: "carta30", saltar: 5, saltarStands: 9 });
+    expect(paginas.map((p) => p.etiquetas.length)).toEqual([1, 1]);
+  });
+
+  it("medida térmica: dentro de los límites y sin perder la anterior", () => {
+    expect(medidaTermica("35", LIMITES_TERMICA.ancho, 50)).toBe(35);
+    expect(medidaTermica("3", LIMITES_TERMICA.ancho, 50)).toBe(20);
+    expect(medidaTermica("", LIMITES_TERMICA.ancho, 50)).toBe(50);
   });
 
   it("los stands van en su hoja grande; mini usa diseño mini", () => {

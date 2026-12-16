@@ -11,6 +11,7 @@ const venta: VentaExportar = {
   total: "28.00",
   estado: "completada",
   origen: "pos",
+  canal: "local",
   nota: null,
   motivo_anulacion: null,
   venta_items: [
@@ -35,6 +36,8 @@ describe("ventas", () => {
   it("una fila por venta y una por producto, con ganancia si hay costo", () => {
     const [porVenta, detalle] = hojasVentas([venta]);
     expect(porVenta.filas[0]).toMatchObject({ "Venta #": 15, Total: 28, Descuento: 2, Piezas: 3, Pago: "Efectivo 20.00 + Transferencia 8.00", Estado: "Completada" });
+    expect(porVenta.filas[0]).toMatchObject({ Origen: "Punto de venta", Canal: "En tienda" });
+    expect(hojasVentas([{ ...venta, origen: "apartado", canal: "web" }])[0].filas[0]).toMatchObject({ Origen: "Apartado web", Canal: "Web" });
     expect(detalle.filas).toHaveLength(2);
     expect(detalle.filas[0]).toMatchObject({ Código: "ARE-001", Total: 18, Ganancia: 10 });
     expect(detalle.filas[1].Ganancia).toBeNull();

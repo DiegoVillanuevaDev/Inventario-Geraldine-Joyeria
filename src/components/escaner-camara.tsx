@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X, XCircle } from "lucide-react";
+import { useCerrarConAtras } from "@/lib/capa";
 import { crearFiltroLecturas } from "@/lib/venta/lecturas";
 
 type Lectura = { ok: boolean; mensaje: string };
@@ -28,6 +29,7 @@ export function EscanerCamara({
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [lectura, setLectura] = useState<(Lectura & { n: number }) | null>(null);
+  useCerrarConAtras(alCerrar);
   const alLeerRef = useRef(alLeer);
   useEffect(() => {
     alLeerRef.current = alLeer;
@@ -54,7 +56,7 @@ export function EscanerCamara({
         const nombre = e instanceof DOMException ? e.name : "";
         setError(
           nombre === "NotAllowedError"
-            ? "No hay permiso para la cámara. Permítelo en el candado de la barra de direcciones."
+            ? "No hay permiso para la cámara. Abre Chrome, toca los tres puntos → Configuración → Configuración de sitios → Cámara, permite esta página y vuelve a entrar."
             : nombre === "NotFoundError"
               ? "No se encontró una cámara."
               : "No se pudo abrir la cámara.",

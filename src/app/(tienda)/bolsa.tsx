@@ -1,17 +1,20 @@
 "use client";
 
-import { createContext, use, useEffect, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { CheckCircle2, Loader2, MessageCircle, ShoppingBag, Trash2, X } from "lucide-react";
 import {
   MAX_PIEZAS_APARTADO,
+  actualizarBolsa,
   agregarABolsa,
   enlaceWhatsApp,
   mensajeApartado,
   piezasEnBolsa,
   urlFoto,
+  type FichaCatalogo,
   type ItemBolsa,
 } from "@/lib/catalogo/catalogo";
+import { useCerrarConAtras } from "@/lib/capa";
 import { formatearDolares, ZONA_HORARIA } from "@/lib/formato";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 
@@ -65,6 +68,8 @@ export function ProveedorBolsa({ whatsapp, horas, children }: { whatsapp: string
     if (cargada) localStorage.setItem(CLAVE_BOLSA, JSON.stringify(bolsa));
   }, [bolsa, cargada]);
 
+  const cerrar = useCallback(() => setAbierta(false), []);
+
   const valor: ContextoBolsa = {
     bolsa,
     abrir: () => setAbierta(true),
@@ -86,7 +91,8 @@ export function ProveedorBolsa({ whatsapp, horas, children }: { whatsapp: string
           ultimo={ultimo}
           whatsapp={whatsapp}
           horas={horas}
-          onCerrar={() => setAbierta(false)}
+          onCerrar={cerrar}
+          onPrecios={setBolsa}
           onQuitar={(codigo) => setBolsa((b) => b.filter((i) => i.codigo !== codigo))}
           onApartado={(a) => {
             setUltimo(a);
@@ -112,7 +118,7 @@ export function BotonBolsa() {
       <ShoppingBag className="size-5" aria-hidden />
       <span className="hidden sm:inline">Mi apartado</span>
       {n > 0 && (
-        <span className="flex size-6 items-center justify-center rounded-full bg-oro text-xs font-semibold text-white">{n}</span>
+        <span className="flex size-6 items-center justify-center rounded-full bg-oro-oscuro text-xs font-semibold text-white">{n}</span>
       )}
     </button>
   );
@@ -125,6 +131,7 @@ function PanelBolsa({
   horas,
   onCerrar,
   onQuitar,
+  onPrecios,
   onApartado,
 }: {
   bolsa: ItemBolsa[];
@@ -133,6 +140,7 @@ function PanelBolsa({
   horas: number;
   onCerrar: () => void;
   onQuitar: (codigo: string) => void;
+  onPrecios: (cambiar: (bolsa: ItemBolsa[]) => ItemBolsa[]) => void;
   onApartado: (a: Apartado) => void;
 }) {
   const [nombre, setNombre] = useState("");
@@ -144,15 +152,34 @@ function PanelBolsa({
   const total = bolsa.reduce((s, i) => s + i.precio * i.cantidad, 0);
   const mostrar = recien ?? (bolsa.length === 0 ? ultimo : null);
 
+  const dialogo = useRef<HTMLDialogElement>(null);
+  useCerrarConAtras(onCerrar);
+
+  // showModal: el teclado y el lector de pantalla se quedan dentro, y al cerrar
+  // el foco vuelve a donde estaba.
   useEffect(() => {
-    const alTeclear = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
-    window.addEventListener("keydown", alTeclear);
+    const d = dialogo.current;
+    d?.showModal();
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("keydown", alTeclear);
+      d?.close();
       document.body.style.overflow = "";
     };
-  }, [onCerrar]);
+  }, []);
+
+  /** Precios de este momento: lo elegido pudo quedarse ahí desde ayer. */
+  const ponerAlDia = useCallback(
+    async (codigos: string[]) => {
+      const respuestas = await Promise.all(codigos.map((c) => supabaseNavegador().rpc("catalogo_producto", { p_codigo: c })));
+      const actuales = respuestas.flatMap((r) => (r.data ? [r.data as unknown as FichaCatalogo] : []));
+      onPrecios((b) => actualizarBolsa(b, actuales.map((a) => ({ ...a, precio: Number(a.precio) }))));
+    },
+    [onPrecios],
+  );
+  const [alAbrir] = useState(() => bolsa.map((i) => i.codigo));
+  useEffect(() => {
+    if (alAbrir.length > 0) void ponerAlDia(alAbrir);
+  }, [alAbrir, ponerAlDia]);
 
   async function apartar(e: React.FormEvent) {
     e.preventDefault();
@@ -160,14 +187,17 @@ function PanelBolsa({
     if (nombre.trim().length < 2) return setError("Escribe tu nombre.");
     if (telefono.replace(/\D/g, "").length < 8) return setError("Escribe tu número de WhatsApp (8 dígitos).");
     setEnviando(true);
-    const { data, error } = await supabaseNavegador().rpc("crear_apartado", {
+    const { data, error } = await supabaseNavegador().rpc("apartar", {
       p_nombre: nombre,
       p_whatsapp: telefono,
       p_items: bolsa.map((i) => ({ codigo: i.codigo, cantidad: i.cantidad })),
       p_nota: nota || undefined,
+      p_total_esperado: Math.round(total * 100) / 100,
     });
+    if (error?.code === "GC001") await ponerAlDia(bolsa.map((i) => i.codigo));
     setEnviando(false);
     if (error) {
+      if (error.code === "GC001") return setError("El precio acaba de cambiar. Arriba está el total nuevo: si estás de acuerdo, toca Apartar otra vez.");
       setError(error.code === "22023" ? error.message : "No se pudo apartar. Revisa tu conexión e intenta otra vez.");
       return;
     }
@@ -178,9 +208,18 @@ function PanelBolsa({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="titulo-bolsa">
-      <button type="button" aria-label="Cerrar" className="absolute inset-0 bg-tinta/40" onClick={onCerrar} />
-      <div className="relative flex h-full w-full max-w-md flex-col overflow-y-auto bg-fondo shadow-xl">
+    <dialog
+      ref={dialogo}
+      aria-labelledby="titulo-bolsa"
+      onCancel={(e) => {
+        e.preventDefault();
+        onCerrar();
+      }}
+      // Tocar fuera del panel (el fondo oscuro es el propio <dialog>).
+      onClick={(e) => e.target === e.currentTarget && onCerrar()}
+      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-md bg-fondo text-tinta shadow-xl backdrop:bg-tinta/40"
+    >
+      <div className="flex h-full flex-col overflow-y-auto">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-borde bg-fondo px-5 py-4">
           <h2 id="titulo-bolsa" className="font-marca text-2xl font-semibold text-cafe">
             Mi apartado
@@ -277,7 +316,7 @@ function PanelBolsa({
             <button
               type="submit"
               disabled={enviando}
-              className="flex h-14 items-center justify-center gap-2 rounded-full bg-oro text-lg font-semibold text-white hover:bg-oro-oscuro disabled:opacity-60"
+              className="flex h-14 items-center justify-center gap-2 rounded-full bg-oro-oscuro text-lg font-semibold text-white hover:bg-cafe disabled:opacity-60"
             >
               {enviando && <Loader2 className="size-5 animate-spin" aria-hidden />}
               Apartar
@@ -285,7 +324,7 @@ function PanelBolsa({
           </form>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }
 

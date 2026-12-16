@@ -34,6 +34,9 @@ export type Canal = "local" | "whatsapp" | "instagram" | "facebook" | "tiktok" |
 
 export const centavos = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+/** Centavos enteros de lo que se escribió, redondeado como Postgres: 1.005 → 101 (en flotante daría 100). */
+const aCentavos = (n: number) => Math.round(Number(`${n}e2`));
+
 /**
  * Agrega una pieza. Si el producto ya está, suma 1 a su línea: escanear dos
  * veces el QR de un stand (o dos piezas del mismo código) = cantidad 2, al
@@ -63,15 +66,15 @@ export function piezas(carrito: Carrito): number {
 export type Totales = { subtotal: number; descuento: number; total: number };
 
 export function totales(carrito: Carrito, descuento: Descuento = null): Totales {
-  const subtotal = centavos(carrito.reduce((s, l) => s + l.cantidad * l.producto.precio_venta, 0));
+  // En centavos enteros: tiene que dar exactamente lo mismo que la base, que
+  // no cobra si el total es otro (cobrar_venta).
+  const subtotal = carrito.reduce((s, l) => s + l.cantidad * aCentavos(l.producto.precio_venta), 0);
   let desc = 0;
   if (descuento && descuento.valor > 0) {
-    desc =
-      descuento.tipo === "monto"
-        ? Math.min(centavos(descuento.valor), subtotal)
-        : centavos((subtotal * Math.min(descuento.valor, 100)) / 100);
+    const valor = aCentavos(descuento.valor);
+    desc = descuento.tipo === "monto" ? Math.min(valor, subtotal) : Math.floor((subtotal * Math.min(valor, 10000) + 5000) / 10000);
   }
-  return { subtotal, descuento: desc, total: centavos(subtotal - desc) };
+  return { subtotal: subtotal / 100, descuento: desc / 100, total: (subtotal - desc) / 100 };
 }
 
 /** Error de validación del descuento, en palabras de la tienda, o null si está bien. */

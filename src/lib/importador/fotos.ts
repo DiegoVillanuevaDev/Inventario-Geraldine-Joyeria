@@ -50,6 +50,15 @@ export function planificarFotos(
   for (const entrada of entradasZip) {
     const base = nombreBase(entrada);
     if (entrada.startsWith("__MACOSX/") || base.startsWith(".") || !EXTENSIONES.test(base)) continue;
+    const repetida = porNombre.get(base.toLowerCase());
+    if (repetida) {
+      problemas.push({
+        hoja: "Fotos",
+        severidad: "advertencia",
+        mensaje: `En el .zip hay dos fotos llamadas "${base}" (${repetida} y ${entrada}). Se usa la primera: revisa que sea la correcta.`,
+      });
+      continue;
+    }
     porNombre.set(base.toLowerCase(), entrada);
   }
 

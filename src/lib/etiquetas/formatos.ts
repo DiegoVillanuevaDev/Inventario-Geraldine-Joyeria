@@ -123,6 +123,8 @@ export type OpcionesPlan = {
   formato: Formato;
   /** Para hojas usadas: cuántas etiquetas saltar en la primera hoja de piezas. */
   saltar?: number;
+  /** Lo mismo para la primera hoja de stands (10 por hoja). */
+  saltarStands?: number;
   termica?: { anchoMm: number; altoMm: number };
 };
 
@@ -145,9 +147,10 @@ export function planificar(items: ItemEtiqueta[], opciones: OpcionesPlan): Pagin
   }
 
   const hojaPiezas = HOJAS[opciones.formato];
+  const usadas = (n: number | undefined, hoja: Hoja) => Math.max(0, Math.min(n ?? 0, hoja.columnas * hoja.filas - 1));
   return [
-    ...repartir(piezas, hojaPiezas, Math.max(0, Math.min(opciones.saltar ?? 0, hojaPiezas.columnas * hojaPiezas.filas - 1)), disenoPieza(hojaPiezas)),
-    ...repartir(stands, HOJAS.carta10, 0, "stand"),
+    ...repartir(piezas, hojaPiezas, usadas(opciones.saltar, hojaPiezas), disenoPieza(hojaPiezas)),
+    ...repartir(stands, HOJAS.carta10, usadas(opciones.saltarStands, HOJAS.carta10), "stand"),
   ];
 }
 
@@ -180,6 +183,15 @@ function repartir(items: ItemEtiqueta[], hoja: Hoja, saltar: number, diseno: Ubi
     posicion++;
   }
   return paginas;
+}
+
+/** Medidas que acepta la impresora térmica, en mm. */
+export const LIMITES_TERMICA = { ancho: { min: 20, max: 120 }, alto: { min: 10, max: 120 } };
+
+/** Lo que se escribió, dentro de los límites; si no es un número, la medida que había. */
+export function medidaTermica(texto: string, { min, max }: { min: number; max: number }, anterior: number): number {
+  const n = parseInt(texto, 10);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : anterior;
 }
 
 /** Resumen para mostrar antes de imprimir. */

@@ -65,9 +65,40 @@ export type ResumenCaja = {
   ticket_promedio: number | string;
   fondo_inicial: number | string;
   efectivo_ventas: number | string;
+  /** Parte de efectivo_ventas que se devolvió otro día (sale de la caja de aquel día). */
+  devuelto_otro_dia: number | string;
+  efectivo_entradas: number | string;
+  efectivo_salidas: number | string;
   efectivo_esperado: number | string;
+  movimientos: MovimientoCaja[];
   cierre: CierreCaja | null;
 };
+
+export type TipoMovimiento = "gasto" | "retiro" | "ingreso" | "devolucion";
+export type MovimientoCaja = {
+  id: string;
+  tipo: TipoMovimiento;
+  monto: number | string;
+  motivo: string;
+  creado_en: string;
+  venta_id: string | null;
+};
+
+export const NOMBRE_MOVIMIENTO: Record<TipoMovimiento, string> = {
+  gasto: "Gasto",
+  retiro: "Retiro",
+  ingreso: "Ingreso",
+  devolucion: "Devolución",
+};
+
+/** "−$5.00" o "+$10.00": lo que el movimiento le hace a la gaveta. */
+export const montoConSigno = (m: Pick<MovimientoCaja, "tipo" | "monto">) =>
+  `${m.tipo === "ingreso" ? "+" : "−"}${formatearDolares(m.monto)}`;
+
+/** Debe haber = fondo + ventas en efectivo + ingresos − salidas (igual que resumen_caja). */
+export function efectivoEsperado(r: Pick<ResumenCaja, "efectivo_ventas" | "efectivo_entradas" | "efectivo_salidas">, fondo: number): number {
+  return Math.round((fondo + Number(r.efectivo_ventas) + Number(r.efectivo_entradas) - Number(r.efectivo_salidas)) * 100) / 100;
+}
 
 export type CierreCaja = {
   id: string;
@@ -78,6 +109,8 @@ export type CierreCaja = {
   totales_por_metodo: Record<string, number | string>;
   fondo_inicial: number | string | null;
   efectivo_ventas: number | string;
+  efectivo_entradas: number | string;
+  efectivo_salidas: number | string;
   efectivo_esperado: number | string;
   efectivo_contado: number | string | null;
   diferencia: number | string | null;
@@ -87,14 +120,21 @@ export type CierreCaja = {
   veces_cerrado?: number;
 };
 
-/** ¿Cambiaron las ventas desde el último cierre? (hubo ventas o anulaciones después) */
-export function cierreDesactualizado(r: ResumenCaja): boolean {
-  if (!r.cierre) return false;
-  return (
+const centavos = (v: number | string | null) => Math.round(Number(v ?? 0) * 100);
+
+/**
+ * ¿Qué cambió desde el último cierre? "efectivo": el conteo ya no vale, hay que
+ * volver a cerrar. "ventas": cambió una venta sin tocar el efectivo de ese día
+ * (por ejemplo, se anuló y el dinero se devolvió otro día).
+ */
+export function cambioTrasCierre(r: ResumenCaja): "efectivo" | "ventas" | null {
+  if (!r.cierre) return null;
+  if (centavos(r.cierre.efectivo_esperado) !== centavos(r.efectivo_esperado)) return "efectivo";
+  const ventas =
     r.cierre.num_ventas !== r.num_ventas ||
     r.cierre.num_anuladas !== r.num_anuladas ||
-    Math.round(Number(r.cierre.total_ventas) * 100) !== Math.round(Number(r.total_ventas) * 100)
-  );
+    centavos(r.cierre.total_ventas) !== centavos(r.total_ventas);
+  return ventas ? "ventas" : null;
 }
 
 const METODOS: [keyof ResumenCaja["totales_por_metodo"], string][] = [
@@ -117,6 +157,10 @@ export function textoCierre(r: ResumenCaja, cierre: CierreCaja | null, tienda: s
   l.push(`Ventas: ${r.num_ventas} · *${formatearDolares(r.total_ventas)}*`);
   for (const m of metodosConMonto(r)) l.push(`• ${m.nombre}: ${formatearDolares(m.monto)}`);
   if (r.num_anuladas > 0) l.push(`Anuladas: ${r.num_anuladas}`);
+  if (r.movimientos.length > 0) {
+    l.push("", "Entradas y salidas de la caja:");
+    for (const m of r.movimientos) l.push(`• ${m.motivo}: ${montoConSigno(m)}`);
+  }
   if (cierre?.efectivo_contado !== null && cierre?.efectivo_contado !== undefined) {
     l.push("");
     if (Number(cierre.fondo_inicial ?? 0) > 0) l.push(`Fondo inicial: ${formatearDolares(cierre.fondo_inicial)}`);

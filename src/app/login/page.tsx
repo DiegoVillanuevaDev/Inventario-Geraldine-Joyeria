@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Suspense } from "react";
+import { AvisoConexion } from "@/components/aviso-conexion";
 import { METADATOS_PWA } from "@/lib/pwa";
 import { FormularioLogin } from "./formulario";
 
@@ -12,6 +13,8 @@ export const metadata: Metadata = {
 
 export default function PaginaLogin() {
   return (
+    <>
+    <AvisoConexion />
     <main className="flex flex-1 items-center justify-center p-6">
       <div className="flex w-full max-w-md flex-col items-center gap-8">
         <div className="flex flex-col items-center gap-3 text-center">
@@ -24,5 +27,6 @@ export default function PaginaLogin() {
         </Suspense>
       </div>
     </main>
+    </>
   );
 }

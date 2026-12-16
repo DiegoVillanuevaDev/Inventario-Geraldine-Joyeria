@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useAlVolver } from "@/lib/al-volver";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { todas } from "@/lib/supabase/todas";
@@ -33,6 +34,7 @@ export function useProductos() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- el setState ocurre al llegar la consulta
     void recargar();
   }, [recargar]);
+  useAlVolver(() => void recargar());
 
   return { productos, error, recargar };
 }

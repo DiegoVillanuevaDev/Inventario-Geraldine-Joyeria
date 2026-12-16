@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
+import { avisarCatalogo } from "@/lib/catalogo/avisar";
 import type JSZip from "jszip";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, FolderArchive, XCircle } from "lucide-react";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
@@ -164,6 +165,7 @@ export function Importador() {
         );
       }
 
+      void avisarCatalogo();
       setEstado({ fase: "listo", resumen });
     } catch (e) {
       setEstado({ fase: "error", mensaje: mensajeDeError(e) });
@@ -292,7 +294,7 @@ function BotonGrande({
       disabled={disabled}
       className={[
         "flex min-h-16 items-center justify-center rounded-2xl px-10 text-xl font-semibold transition-transform active:scale-[0.98] disabled:opacity-40",
-        secundario ? "border border-borde bg-superficie text-cafe active:bg-oro-claro" : "bg-oro text-white active:bg-oro-oscuro",
+        secundario ? "border border-borde bg-superficie text-cafe active:bg-oro-claro" : "bg-oro-oscuro text-white active:bg-cafe",
       ].join(" ")}
     >
       {children}
@@ -468,7 +470,7 @@ function VistaListo({ resumen, alOtra }: { resumen: ResumenImportacion; alOtra: 
       <div className="flex flex-col gap-3 sm:flex-row">
         <Link
           href="/panel"
-          className="flex min-h-16 items-center justify-center rounded-2xl bg-oro px-10 text-xl font-semibold text-white active:bg-oro-oscuro"
+          className="flex min-h-16 items-center justify-center rounded-2xl bg-oro-oscuro px-10 text-xl font-semibold text-white active:bg-cafe"
         >
           Ir al inicio
         </Link>

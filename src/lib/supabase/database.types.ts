@@ -105,6 +105,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"caja_movimientos": {
+                  Row: {
+                    "anulado_en": string | null,"anulado_por": string | null,"creado_en": string,"creado_por": string | null,"dia": string,"id": string,"monto": number,"motivo": string,"tipo": string,"venta_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"dia"?: string,"id": string,"monto": number,"motivo": string,"tipo": string,"venta_id"?: string | null
+                  }
+                  Update: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"creado_en"?: string,"creado_por"?: string | null,"dia"?: string,"id"?: string,"monto"?: number,"motivo"?: string,"tipo"?: string,"venta_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "caja_movimientos_venta_id_fkey"
+      columns: ["venta_id"]
+isOneToOne: false
+      referencedRelation: "ventas"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"categorias": {
                   Row: {
                     "activa": boolean,"es_grupal_default": boolean,"es_joyeria": boolean,"nombre": string,"orden": number,"prefijo": string
@@ -121,14 +141,14 @@ isOneToOne: false
                   ]
                 },"cierres_caja": {
                   Row: {
-                    "cerrado_en": string,"cerrado_por": string | null,"dia": string,"diferencia": number | null,"efectivo_contado": number | null,"efectivo_esperado": number,"efectivo_ventas": number,"fondo_inicial": number | null,"id": string,"nota": string | null,"num_anuladas": number,"num_ventas": number,"total_ventas": number,"totales_por_metodo": NonNullable<Json>
+                    "cerrado_en": string,"cerrado_por": string | null,"dia": string,"diferencia": number | null,"efectivo_contado": number | null,"efectivo_entradas": number,"efectivo_esperado": number,"efectivo_salidas": number,"efectivo_ventas": number,"fondo_inicial": number | null,"id": string,"nota": string | null,"num_anuladas": number,"num_ventas": number,"total_ventas": number,"totales_por_metodo": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "cerrado_en"?: string,"cerrado_por"?: string | null,"dia": string,"diferencia"?: number | null,"efectivo_contado"?: number | null,"efectivo_esperado": number,"efectivo_ventas": number,"fondo_inicial"?: number | null,"id"?: string,"nota"?: string | null,"num_anuladas"?: number,"num_ventas": number,"total_ventas": number,"totales_por_metodo": NonNullable<Json>
+                    "cerrado_en"?: string,"cerrado_por"?: string | null,"dia": string,"diferencia"?: number | null,"efectivo_contado"?: number | null,"efectivo_entradas"?: number,"efectivo_esperado": number,"efectivo_salidas"?: number,"efectivo_ventas": number,"fondo_inicial"?: number | null,"id"?: string,"nota"?: string | null,"num_anuladas"?: number,"num_ventas": number,"total_ventas": number,"totales_por_metodo": NonNullable<Json>
                   }
                   Update: {
-                    "cerrado_en"?: string,"cerrado_por"?: string | null,"dia"?: string,"diferencia"?: number | null,"efectivo_contado"?: number | null,"efectivo_esperado"?: number,"efectivo_ventas"?: number,"fondo_inicial"?: number | null,"id"?: string,"nota"?: string | null,"num_anuladas"?: number,"num_ventas"?: number,"total_ventas"?: number,"totales_por_metodo"?: NonNullable<Json>
+                    "cerrado_en"?: string,"cerrado_por"?: string | null,"dia"?: string,"diferencia"?: number | null,"efectivo_contado"?: number | null,"efectivo_entradas"?: number,"efectivo_esperado"?: number,"efectivo_salidas"?: number,"efectivo_ventas"?: number,"fondo_inicial"?: number | null,"id"?: string,"nota"?: string | null,"num_anuladas"?: number,"num_ventas"?: number,"total_ventas"?: number,"totales_por_metodo"?: NonNullable<Json>
                   }
                   Relationships: [
                     
@@ -183,14 +203,14 @@ isOneToOne: false
                   ]
                 },"movimientos_inventario": {
                   Row: {
-                    "cantidad": number,"costo_unitario": number | null,"creado_en": string,"etiquetas_impresas_en": string | null,"fecha": string,"id": number,"importacion_id": string | null,"motivo": string | null,"operacion_id": string | null,"producto_id": string,"tipo": string,"usuario_id": string | null,"venta_id": string | null
+                    "cantidad": number,"costo_unitario": number | null,"creado_en": string,"etiquetas_impresas_en": string | null,"etiquetas_pegadas": number,"fecha": string,"id": number,"importacion_id": string | null,"motivo": string | null,"operacion_id": string | null,"producto_id": string,"tipo": string,"usuario_id": string | null,"venta_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cantidad": number,"costo_unitario"?: number | null,"creado_en"?: string,"etiquetas_impresas_en"?: string | null,"fecha"?: string,"id"?: never,"importacion_id"?: string | null,"motivo"?: string | null,"operacion_id"?: string | null,"producto_id": string,"tipo": string,"usuario_id"?: string | null,"venta_id"?: string | null
+                    "cantidad": number,"costo_unitario"?: number | null,"creado_en"?: string,"etiquetas_impresas_en"?: string | null,"etiquetas_pegadas"?: number,"fecha"?: string,"id"?: never,"importacion_id"?: string | null,"motivo"?: string | null,"operacion_id"?: string | null,"producto_id": string,"tipo": string,"usuario_id"?: string | null,"venta_id"?: string | null
                   }
                   Update: {
-                    "cantidad"?: number,"costo_unitario"?: number | null,"creado_en"?: string,"etiquetas_impresas_en"?: string | null,"fecha"?: string,"id"?: never,"importacion_id"?: string | null,"motivo"?: string | null,"operacion_id"?: string | null,"producto_id"?: string,"tipo"?: string,"usuario_id"?: string | null,"venta_id"?: string | null
+                    "cantidad"?: number,"costo_unitario"?: number | null,"creado_en"?: string,"etiquetas_impresas_en"?: string | null,"etiquetas_pegadas"?: number,"fecha"?: string,"id"?: never,"importacion_id"?: string | null,"motivo"?: string | null,"operacion_id"?: string | null,"producto_id"?: string,"tipo"?: string,"usuario_id"?: string | null,"venta_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -442,7 +462,7 @@ isOneToOne: false
           Views: {
             "v_cierres_vigentes": {
                   Row: {
-                    "cerrado_en": string,"cerrado_por": string | null,"dia": string,"diferencia": number | null,"efectivo_contado": number | null,"efectivo_esperado": number,"efectivo_ventas": number,"fondo_inicial": number | null,"id": string,"nota": string | null,"num_anuladas": number,"num_ventas": number,"total_ventas": number,"totales_por_metodo": NonNullable<Json>,"veces_cerrado": number | null
+                    "cerrado_en": string,"cerrado_por": string | null,"dia": string,"diferencia": number | null,"efectivo_contado": number | null,"efectivo_entradas": number,"efectivo_esperado": number,"efectivo_salidas": number,"efectivo_ventas": number,"fondo_inicial": number | null,"id": string,"nota": string | null,"num_anuladas": number,"num_ventas": number,"total_ventas": number,"totales_por_metodo": NonNullable<Json>,"veces_cerrado": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -508,6 +528,50 @@ isOneToOne: false
       referencedColumns: ["producto_id"]
     }
                   ]
+                },"v_movimientos": {
+                  Row: {
+                    "cantidad": number,"costo_unitario": number | null,"fecha": string,"id": number,"motivo": string | null,"producto_id": string,"tipo": string,"venta_id": string | null,"venta_numero": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "movimientos_inventario_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "productos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "movimientos_inventario_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_etiquetas_pendientes"
+      referencedColumns: ["producto_id"]
+    },{
+      foreignKeyName: "movimientos_inventario_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_etiquetas_todo_stock"
+      referencedColumns: ["producto_id"]
+    },{
+      foreignKeyName: "movimientos_inventario_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_productos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "movimientos_inventario_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_stock"
+      referencedColumns: ["producto_id"]
+    },{
+      foreignKeyName: "movimientos_venta_fk"
+      columns: ["venta_id"]
+isOneToOne: false
+      referencedRelation: "ventas"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"v_productos": {
                   Row: {
                     "actualizado_en": string,"archivado_en": string | null,"categoria": string,"categoria_nombre": string,"codigo": string,"color": string | null,"costo_unitario": number | null,"creado_en": string,"creado_por": string | null,"descripcion": string | null,"descripcion_borrador": string | null,"descripcion_estado": string,"disponible": number | null,"es_grupal": boolean,"estado": string,"fecha_ingreso": string | null,"foto_principal": string | null,"fotos_publicas": number | null,"fotos_total": number | null,"id": string,"margen_pct": number | null,"material": string | null,"modelo_id": string | null,"modelo_nombre": string | null,"nombre": string,"notas": string | null,"numero": number,"origen": string | null,"piedra_nombre": string | null,"precio_venta": number,"proveedor_id": string | null,"proveedor_nombre": string | null,"reservado": number | null,"stock_bajo": boolean | null,"stock_fisico": number | null,"stock_minimo": number,"stock_negativo": boolean | null,"sufijo": string | null,"tipo_piedra": string,"valor_costo": number | null,"valor_venta": number | null,"visible_web": boolean | null
@@ -525,12 +589,6 @@ isOneToOne: false
       columns: ["modelo_id"]
 isOneToOne: false
       referencedRelation: "modelos"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "productos_proveedor_id_fkey"
-      columns: ["proveedor_id"]
-isOneToOne: false
-      referencedRelation: "proveedores"
       referencedColumns: ["id"]
     }
                   ]
@@ -550,17 +608,73 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"v_venta_items": {
+                  Row: {
+                    "cantidad": number,"codigo": string,"descuento": number,"id": number,"nombre": string,"precio_unitario": number,"producto_id": string,"total_linea": number,"venta_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "cantidad"?: number | null,"codigo"?: string | null,"descuento"?: number | null,"id"?: number | null,"nombre"?: string | null,"precio_unitario"?: number | null,"producto_id"?: string | null,"total_linea"?: number | null,"venta_id"?: string | null
+                         }
+                        Update: {
+                           "cantidad"?: number | null,"codigo"?: string | null,"descuento"?: number | null,"id"?: number | null,"nombre"?: string | null,"precio_unitario"?: number | null,"producto_id"?: string | null,"total_linea"?: number | null,"venta_id"?: string | null
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "venta_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "productos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "venta_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_etiquetas_pendientes"
+      referencedColumns: ["producto_id"]
+    },{
+      foreignKeyName: "venta_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_etiquetas_todo_stock"
+      referencedColumns: ["producto_id"]
+    },{
+      foreignKeyName: "venta_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_productos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "venta_items_producto_id_fkey"
+      columns: ["producto_id"]
+isOneToOne: false
+      referencedRelation: "v_stock"
+      referencedColumns: ["producto_id"]
+    },{
+      foreignKeyName: "venta_items_venta_id_fkey"
+      columns: ["venta_id"]
+isOneToOne: false
+      referencedRelation: "ventas"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Functions: {
             "ajustar_stock":
 { Args: { "p_delta": number,"p_motivo": string,"p_operacion_id"?: string,"p_producto_id": string }; Returns: number
                            },
+"anular_movimiento_caja":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "anular_venta":
-{ Args: { "p_motivo"?: string,"p_venta_id": string }; Returns: Json
+{ Args: { "p_devuelto_efectivo"?: boolean,"p_motivo"?: string,"p_venta_id": string }; Returns: Json
                            },
 "apartado_vigente":
 { Args: { "p_estado": string,"p_expira": string }; Returns: boolean
+                           },
+"apartar":
+{ Args: { "p_items": Json,"p_nombre": string,"p_nota"?: string,"p_total_esperado": number,"p_whatsapp": string }; Returns: Json
                            },
 "catalogo_producto":
 { Args: { "p_codigo": string }; Returns: Json
@@ -574,7 +688,13 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "cerrar_caja":
-{ Args: { "p_dia"?: string,"p_efectivo_contado"?: number,"p_fondo_inicial"?: number,"p_nota"?: string }; Returns: Json
+{ Args: { "p_dia"?: string,"p_efectivo_contado"?: number,"p_esperado"?: number,"p_fondo_inicial"?: number,"p_nota"?: string }; Returns: Json
+                           },
+"cobrar_apartado":
+{ Args: { "p_apartado_id": string,"p_descuento_tipo"?: string,"p_descuento_valor"?: number,"p_metodo_pago": string,"p_monto_recibido"?: number,"p_nota"?: string,"p_total_esperado": number,"p_venta_id": string }; Returns: Json
+                           },
+"cobrar_venta":
+{ Args: { "p_canal"?: string,"p_descuento_tipo"?: string,"p_descuento_valor"?: number,"p_items": Json,"p_metodo_pago": string,"p_monto_recibido"?: number,"p_nota"?: string,"p_total_esperado": number,"p_venta_id": string }; Returns: Json
                            },
 "config_texto":
 { Args: { "p_clave": string }; Returns: string
@@ -611,6 +731,9 @@ isOneToOne: false
 "exigir_personal":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"exigir_total":
+{ Args: { "p_esperado": number,"p_venta": Json }; Returns: Json
+                           },
 "guardar_meta_mensual":
 { Args: { "p_monto": number }; Returns: undefined
                            },
@@ -629,11 +752,17 @@ isOneToOne: false
 "marcar_etiquetas_impresas":
 { Args: { "p_producto_ids": (string)[] }; Returns: number
                            },
+"marcar_etiquetas_pegadas":
+{ Args: { "p_items": Json }; Returns: number
+                           },
 "operacion_repetida":
 { Args: { "p_operacion_id": string }; Returns: boolean
                            },
 "registrar_entrada":
 { Args: { "p_fecha"?: string,"p_items": Json,"p_nota"?: string,"p_operacion_id"?: string }; Returns: number
+                           },
+"registrar_movimiento_caja":
+{ Args: { "p_dia"?: string,"p_id": string,"p_monto": number,"p_motivo": string,"p_tipo": string }; Returns: undefined
                            },
 "registrar_venta":
 { Args: { "p_canal"?: string,"p_descuento_tipo"?: string,"p_descuento_valor"?: number,"p_items": Json,"p_metodo_pago": string,"p_monto_recibido"?: number,"p_nota"?: string,"p_venta_id": string }; Returns: Json

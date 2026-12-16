@@ -20,7 +20,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
-import { formatearDolares, hoySV } from "@/lib/formato";
+import { formatearDolares } from "@/lib/formato";
 import {
   DIAS_CORTOS,
   DIAS_SEMANA,
@@ -38,6 +38,7 @@ import {
   type Consejo,
   type ResumenNegocio,
 } from "@/lib/resumen/analisis";
+import { useAlVolver, useHoy } from "@/lib/al-volver";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { enlaceWhatsApp, nombreMetodo } from "@/lib/venta/recibo";
 import { useMiniaturas, useTienda } from "../vender/datos";
@@ -68,10 +69,15 @@ export function ResumenPagina() {
 }
 
 function Resumen({ mesUrl }: { mesUrl: string | null }) {
+  const hoy = useHoy();
+  const mes = mesDeUrl(mesUrl, hoy);
+  // key: cada mes empieza de cero; lo que llegue tarde de otro mes no se muestra.
+  return <Mes key={mes} mes={mes} hoy={hoy} />;
+}
+
+function Mes({ mes, hoy }: { mes: string; hoy: string }) {
   const router = useRouter();
   const tienda = useTienda();
-  const hoy = hoySV();
-  const mes = mesDeUrl(mesUrl, hoy);
   const esMesActual = mes === inicioMes(hoy);
   const [datos, setDatos] = useState<ResumenNegocio | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -95,6 +101,7 @@ function Resumen({ mesUrl }: { mesUrl: string | null }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- el setState ocurre al llegar la consulta
     void cargar();
   }, [cargar]);
+  useAlVolver(() => void cargar());
 
   const irA = (nuevo: string) => {
     const valor = nuevo.slice(0, 7);
@@ -383,7 +390,7 @@ function Meta({ r, alCambiar }: { r: ResumenNegocio; alCambiar: () => Promise<vo
         </label>
         {error && <p className="text-peligro">{error}</p>}
         <div className="flex gap-2">
-          <button type="button" onClick={() => void guardar()} className="min-h-12 flex-1 rounded-xl bg-oro font-semibold text-white">
+          <button type="button" onClick={() => void guardar()} className="min-h-12 flex-1 rounded-xl bg-oro-oscuro font-semibold text-white">
             Guardar
           </button>
           <button type="button" onClick={() => setEditando(false)} className="min-h-12 rounded-xl border border-borde bg-white px-4">
@@ -567,7 +574,7 @@ function Reponer({ r, fotos }: { r: ResumenNegocio; fotos: Fotos }) {
                     Vendió {p.piezas_ventana} en {r.periodo.ventana_dias} días
                   </span>
                 </span>
-                <span className="rounded-xl bg-oro px-3 py-1 text-center text-white">
+                <span className="rounded-xl bg-oro-oscuro px-3 py-1 text-center text-white">
                   <span className="block text-xs">Pedir</span>
                   <span className="block text-xl font-semibold leading-tight">{p.sugerido}</span>
                 </span>

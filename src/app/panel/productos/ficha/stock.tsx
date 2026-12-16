@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { esErrorDeRed, quedoEnDuda, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
+import { useCerrarConAtras } from "@/lib/capa";
 import { leerMonto } from "@/lib/caja/conteo";
 import { formatearDolares } from "@/lib/formato";
 import { MOTIVOS_AJUSTE, type ProductoFicha } from "@/lib/productos/formulario";
@@ -40,6 +41,10 @@ export function HojaStock({
   const [operacionId] = useState(() => crypto.randomUUID());
   /** Se envió y no hubo respuesta: solo se puede reintentar lo mismo. */
   const [enDuda, setEnDuda] = useState(false);
+
+  useCerrarConAtras(() => {
+    if (!enviando) alCerrar();
+  });
 
   const n = Number(cantidad);
   const cantidadValida = Number.isInteger(n) && n > 0;
@@ -189,7 +194,7 @@ export function HojaStock({
                     key={m}
                     type="button"
                     onClick={() => setMotivo(m)}
-                    className={`min-h-12 rounded-full border px-4 ${motivo === m ? "border-oro-oscuro bg-oro text-white" : "border-borde bg-white"}`}
+                    className={`min-h-12 rounded-full border px-4 ${motivo === m ? "border-oro-oscuro bg-oro-oscuro text-white" : "border-borde bg-white"}`}
                   >
                     {m}
                   </button>
@@ -219,7 +224,7 @@ export function HojaStock({
           type="button"
           onClick={guardar}
           disabled={enviando || (!valido && !enDuda)}
-          className="flex min-h-16 items-center justify-center rounded-2xl bg-oro text-xl font-semibold text-white active:bg-oro-oscuro disabled:opacity-40"
+          className="flex min-h-16 items-center justify-center rounded-2xl bg-oro-oscuro text-xl font-semibold text-white active:bg-cafe disabled:opacity-40"
         >
           {enviando ? "Guardando…" : enDuda ? "Reintentar" : modo === "entrada" ? "Registrar entrada" : "Guardar ajuste"}
         </button>

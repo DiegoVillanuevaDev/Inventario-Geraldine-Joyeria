@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, MessageCircle, Minus, Plus, Receipt, Wallet } from "lucide-react";
 import {
   DENOMINACIONES,
-  cierreDesactualizado,
+  cambioTrasCierre,
   cuadre,
+  efectivoEsperado,
   leerMonto,
   metodosConMonto,
   textoCierre,
@@ -16,13 +17,15 @@ import {
   type Conteo,
   type ResumenCaja,
 } from "@/lib/caja/conteo";
+import { useAlVolver, useHoy } from "@/lib/al-volver";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { guardarDiaEnUrl, useDiaDeUrl } from "@/lib/fecha-url";
-import { formatearDia, formatearDolares, formatearHora, hoySV, sumarDias } from "@/lib/formato";
+import { formatearDia, formatearDolares, formatearHora, sumarDias } from "@/lib/formato";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { enlaceWhatsApp } from "@/lib/venta/recibo";
 import { useTienda } from "../vender/datos";
 import { usePerfil, type Perfil } from "../sesion";
+import { Movimientos } from "./movimientos";
 
 export function CajaPagina() {
   const perfil = usePerfil();
@@ -34,9 +37,27 @@ export function CajaPagina() {
 type Datos = { resumen: ResumenCaja; cierres: CierreCaja[] };
 
 function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | null }) {
-  const hoy = hoySV();
+  const hoy = useHoy();
+  // null = hoy: a medianoche la pantalla pasa sola al día nuevo.
+  const [elegido, setElegido] = useState(diaInicial);
+  const dia = elegido ?? hoy;
+  return (
+    // key: cada día empieza de cero; lo que llegue tarde de otro día no se muestra.
+    <DiaDeCaja
+      key={dia}
+      perfil={perfil}
+      dia={dia}
+      hoy={hoy}
+      irA={(d) => {
+        setElegido(d === hoy ? null : d);
+        guardarDiaEnUrl(d);
+      }}
+    />
+  );
+}
+
+function DiaDeCaja({ perfil, dia, hoy, irA }: { perfil: Perfil; dia: string; hoy: string; irA: (dia: string) => void }) {
   const tienda = useTienda();
-  const [dia, setDia] = useState(() => diaInicial ?? hoy);
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,13 +69,17 @@ function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nul
   const [nota, setNota] = useState("");
   const [cerrando, setCerrando] = useState(false);
   const [recienCerrado, setRecienCerrado] = useState(false);
+  const fondoPuesto = useRef(false);
+  const ultimaCarga = useRef(0);
 
-  const cargar = useCallback(async (d: string) => {
+  const cargar = useCallback(async () => {
+    const carga = ++ultimaCarga.current;
     const supabase = supabaseNavegador();
     const [r, c] = await Promise.all([
-      supabase.rpc("resumen_caja", { p_dia: d }),
-      supabase.from("cierres_caja").select("*").eq("dia", d).order("cerrado_en", { ascending: false }),
+      supabase.rpc("resumen_caja", { p_dia: dia }),
+      supabase.from("cierres_caja").select("*").eq("dia", dia).order("cerrado_en", { ascending: false }),
     ]);
+    if (carga !== ultimaCarga.current) return; // ya se pidió otra más nueva
     const fallo = r.error ?? c.error;
     if (fallo) {
       if (esErrorDeRed(fallo)) reportarFalloDeRed();
@@ -65,30 +90,23 @@ function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nul
     setError(null);
     const resumen = r.data as unknown as ResumenCaja;
     setDatos({ resumen, cierres: c.data as unknown as CierreCaja[] });
-    // El fondo se conserva del cierre anterior del día.
-    setFondo(resumen.cierre?.fondo_inicial != null ? String(Number(resumen.cierre.fondo_inicial)) : "");
-  }, []);
+    // El fondo viene del cierre anterior del día, solo la primera vez: después
+    // manda lo que esté escrito en la pantalla.
+    if (!fondoPuesto.current && resumen.cierre?.fondo_inicial != null) setFondo(String(Number(resumen.cierre.fondo_inicial)));
+    fondoPuesto.current = true;
+  }, [dia]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- el setState ocurre al llegar la consulta
-    void cargar(dia);
-  }, [dia, cargar]);
-
-  function irA(d: string) {
-    setDatos(null);
-    setRecienCerrado(false);
-    setContadoTexto("");
-    setConteo({});
-    setNota("");
-    setDia(d);
-    guardarDiaEnUrl(d);
-  }
+    void cargar();
+  }, [cargar]);
+  useAlVolver(() => void cargar());
 
   const r = datos?.resumen;
   const fondoLeido = leerMonto(fondo);
   const contadoLeido = modo === "billetes" ? (Object.values(conteo).some((n) => n > 0) ? totalConteo(conteo) : null) : leerMonto(contadoTexto);
   const fondoValor = typeof fondoLeido === "number" ? fondoLeido : 0;
-  const esperado = r ? Math.round((fondoValor + Number(r.efectivo_ventas)) * 100) / 100 : 0;
+  const esperado = r ? efectivoEsperado(r, fondoValor) : 0;
   const invalido = fondoLeido === "invalido" || contadoLeido === "invalido";
   const resultado = typeof contadoLeido === "number" ? cuadre(esperado, contadoLeido) : null;
 
@@ -97,25 +115,29 @@ function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nul
     setCerrando(true);
     const { error } = await supabaseNavegador().rpc("cerrar_caja", {
       p_dia: dia,
-      p_fondo_inicial: typeof fondoLeido === "number" ? fondoLeido : undefined,
+      // Siempre lo que se ve: en blanco es 0, no el fondo de un cierre anterior.
+      p_fondo_inicial: fondoValor,
       p_efectivo_contado: typeof contadoLeido === "number" ? contadoLeido : undefined,
       p_nota: nota.trim() || undefined,
+      p_esperado: esperado,
     });
     setCerrando(false);
     if (error) {
       if (esErrorDeRed(error)) reportarFalloDeRed();
-      setError(esErrorDeRed(error) ? "Sin conexión. La caja no se cerró: vuelve a intentarlo." : error.message);
+      // Primero los números nuevos (si hubo otra venta) y luego el aviso.
+      else await cargar();
+      setError(esErrorDeRed(error) ? "Sin conexión. Cuando vuelva, revisa abajo si quedó cerrada y, si no, vuelve a cerrar." : error.message);
       return;
     }
     setRecienCerrado(true);
     setNota("");
     setContadoTexto("");
     setConteo({});
-    await cargar(dia);
+    await cargar();
   }
 
   const vigente = datos?.cierres[0] ?? null;
-  const desactualizado = r ? cierreDesactualizado(r) : false;
+  const cambio = r ? cambioTrasCierre(r) : null;
   const nombreDia = dia === hoy ? "Hoy" : formatearDia(dia);
 
   return (
@@ -197,10 +219,15 @@ function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nul
                 <CheckCircle2 className="size-6" /> Caja cerrada.
               </p>
             )}
-            {desactualizado && (
+            {cambio && (dia === hoy || cambio === "efectivo") && (
               <p className="flex gap-2 rounded-2xl bg-alerta-claro p-3 text-alerta">
                 <AlertTriangle className="size-6 shrink-0" />
-                Hubo ventas o anulaciones después del último cierre. Vuelve a cerrar para que quede al día.
+                Hubo movimientos después del último cierre. Vuelve a cerrar para que quede al día.
+              </p>
+            )}
+            {cambio === "ventas" && dia !== hoy && (
+              <p className="rounded-2xl bg-oro-claro p-3 text-cafe">
+                Después del cierre cambió una venta de este día, pero el efectivo es el mismo: el cierre sigue bien.
               </p>
             )}
 
@@ -212,10 +239,31 @@ function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nul
               <p className="flex justify-between">
                 <span>Ventas en efectivo</span> <span>{formatearDolares(r.efectivo_ventas)}</span>
               </p>
+              {Number(r.devuelto_otro_dia) > 0 && (
+                <p className="text-sm text-tinta-suave">Incluye {formatearDolares(r.devuelto_otro_dia)} que se devolvieron otro día.</p>
+              )}
+              {Number(r.efectivo_entradas) > 0 && (
+                <p className="flex justify-between">
+                  <span>Ingresos</span> <span>+{formatearDolares(r.efectivo_entradas)}</span>
+                </p>
+              )}
+              {Number(r.efectivo_salidas) > 0 && (
+                <p className="flex justify-between">
+                  <span>Gastos, retiros y devoluciones</span> <span>−{formatearDolares(r.efectivo_salidas)}</span>
+                </p>
+              )}
               <p className="flex justify-between text-xl font-semibold text-cafe">
                 <span>Debe haber</span> <span>{formatearDolares(esperado)}</span>
               </p>
             </div>
+
+            <Movimientos
+              dia={dia}
+              movimientos={r.movimientos}
+              puedeAnotar={dia === hoy || perfil.esGestor}
+              puedeQuitar={perfil.esGestor}
+              alCambiar={cargar}
+            />
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
@@ -226,7 +274,7 @@ function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nul
                       key={m}
                       type="button"
                       onClick={() => setModo(m)}
-                      className={`min-h-12 px-4 ${modo === m ? "bg-oro text-white" : "bg-white"}`}
+                      className={`min-h-12 px-4 ${modo === m ? "bg-oro-oscuro text-white" : "bg-white"}`}
                     >
                       {m === "total" ? "Total" : "Por billete"}
                     </button>
@@ -257,7 +305,7 @@ function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nul
                 value={nota}
                 onChange={(e) => setNota(e.target.value)}
                 maxLength={300}
-                placeholder="Ej.: saqué $20 para el almuerzo"
+                placeholder="Ej.: faltó cambio de un billete"
                 className="min-h-14 w-full rounded-2xl border border-borde bg-white px-4 text-lg"
               />
             </Campo>
@@ -267,7 +315,7 @@ function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nul
                 type="button"
                 onClick={cerrar}
                 disabled={cerrando || invalido}
-                className="flex min-h-18 items-center justify-center rounded-2xl bg-oro text-2xl font-semibold text-white active:bg-oro-oscuro disabled:opacity-40"
+                className="flex min-h-18 items-center justify-center rounded-2xl bg-oro-oscuro text-2xl font-semibold text-white active:bg-cafe disabled:opacity-40"
               >
                 {cerrando ? "Cerrando…" : vigente ? "Volver a cerrar" : "Cerrar caja"}
               </button>
@@ -312,7 +360,7 @@ function Caja({ perfil, diaInicial }: { perfil: Perfil; diaInicial: string | nul
   );
 }
 
-function Campo({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: string; children: ReactNode }) {
+export function Campo({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
       <span className="text-lg font-semibold">{etiqueta}</span>
@@ -322,7 +370,7 @@ function Campo({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?: string
   );
 }
 
-function EntradaMonto({ valor, alCambiar, invalido }: { valor: string; alCambiar: (v: string) => void; invalido: boolean }) {
+export function EntradaMonto({ valor, alCambiar, invalido }: { valor: string; alCambiar: (v: string) => void; invalido: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="relative flex items-center">

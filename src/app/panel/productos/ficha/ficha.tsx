@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Archive, ArchiveRestore, CheckCircle2, ChevronLeft, PackagePlus, Pencil, SlidersHorizontal, Tag, Trash2 } from "lucide-react";
+import { useAlVolver } from "@/lib/al-volver";
+import { avisarCatalogo } from "@/lib/catalogo/avisar";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
 import { borrarArchivos, type FotoProducto } from "@/lib/fotos/imagen";
 import { formatearDia, formatearDolares, formatearHora, hoySV } from "@/lib/formato";
@@ -25,7 +27,7 @@ import { FotosProducto } from "./fotos";
 import { revisarOperacion } from "./operacion";
 import { HojaStock, type ModoStock } from "./stock";
 
-type MovimientoConVenta = Movimiento & { ventas: { numero: number } | null };
+type MovimientoConVenta = Movimiento & { venta_numero: number | null };
 const MOVIMIENTOS_VISIBLES = 50;
 
 export function FichaPagina() {
@@ -76,8 +78,8 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
         .order("orden")
         .order("creado_en"),
       supabase
-        .from("movimientos_inventario")
-        .select("id, tipo, cantidad, motivo, fecha, venta_id, costo_unitario, ventas(numero)")
+        .from("v_movimientos")
+        .select("id, tipo, cantidad, motivo, fecha, venta_id, costo_unitario, venta_numero")
         .eq("producto_id", p.id)
         .order("id", { ascending: false })
         .limit(MOVIMIENTOS_VISIBLES),
@@ -90,6 +92,10 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
     // eslint-disable-next-line react-hooks/set-state-in-effect -- el setState ocurre al llegar la consulta
     void cargar();
   }, [cargar]);
+  // Editando no: lo escrito se compara con el producto como estaba al abrir.
+  useAlVolver(() => {
+    if (!editando && !hoja) void cargar({ conservarError: true });
+  });
 
   /**
    * Si una entrada o ajuste quedó sin respuesta, pregunta a la base si se
@@ -161,6 +167,7 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
       setErrorGuardar(mensajeError(error));
       return;
     }
+    void avisarCatalogo();
     setEditando(false);
     setAviso("Cambios guardados.");
     if (datos.codigo !== producto.codigo) {
@@ -182,6 +189,7 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
       setError(mensajeError(error));
       return;
     }
+    void avisarCatalogo();
     setAviso(estado === "archivado" ? "Producto archivado: ya no aparece al vender ni en la web." : "Producto activo otra vez.");
     await cargar();
   }
@@ -201,6 +209,7 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
     }
     // El producto ya no existe: si un archivo no se borra, solo ocupa espacio.
     await borrarArchivos(supabase, data);
+    void avisarCatalogo();
     router.replace("/panel/productos");
   }
 
@@ -284,7 +293,7 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
       )}
 
       <div className="grid gap-6 landscape:md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] landscape:md:items-start md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <FotosProducto producto={producto} fotos={fotos} editable={esGestor} alCambiar={cargar} />
+        <FotosProducto producto={producto} fotos={fotos} editable={esGestor} alCambiar={async () => { void avisarCatalogo(); await cargar(); }} />
 
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
@@ -373,7 +382,7 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
                     <span className="min-w-0 flex-1">
                       <span className="block">
                         {NOMBRE_MOVIMIENTO[m.tipo]}
-                        {m.ventas ? ` V-${String(m.ventas.numero).padStart(5, "0")}` : ""}
+                        {m.venta_numero ? ` V-${String(m.venta_numero).padStart(5, "0")}` : ""}
                       </span>
                       <span className="block text-sm text-tinta-suave">
                         {fechaCorta(m.fecha)}
@@ -471,6 +480,7 @@ function Ficha({ codigoInicial, esNuevo, esGestor }: { codigoInicial: string | n
           alGuardar={(mensaje) => {
             setHoja(null);
             setAviso(mensaje);
+            void avisarCatalogo();
             void cargar();
           }}
         />
@@ -500,7 +510,7 @@ function BotonAccion({ onClick, icono, destacado, children }: { onClick: () => v
       type="button"
       onClick={onClick}
       className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border text-lg font-semibold ${
-        destacado ? "border-oro-oscuro bg-oro text-white active:bg-oro-oscuro" : "border-borde bg-superficie text-cafe active:bg-oro-claro"
+        destacado ? "border-oro-oscuro bg-oro-oscuro text-white active:bg-cafe" : "border-borde bg-superficie text-cafe active:bg-oro-claro"
       }`}
     >
       {icono}

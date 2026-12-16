@@ -86,7 +86,7 @@ export function MarcoPanel({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-4 min-h-16 rounded-2xl bg-oro px-10 text-xl font-semibold text-white active:bg-oro-oscuro"
+              className="mt-4 min-h-16 rounded-2xl bg-oro-oscuro px-10 text-xl font-semibold text-white active:bg-cafe"
             >
               Reintentar
             </button>

@@ -26,6 +26,7 @@ const ORDEN: Record<Tabla, string> = {
   apartados: "numero",
   apartado_items: "id",
   cierres_caja: "id",
+  caja_movimientos: "id",
   categorias: "prefijo",
   modelos: "id",
   proveedores: "id",

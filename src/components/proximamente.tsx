@@ -8,7 +8,7 @@ export function Proximamente({ titulo, detalle }: { titulo: string; detalle: str
       <p className="max-w-md text-xl text-tinta-suave">{detalle}</p>
       <Link
         href="/panel"
-        className="mt-4 flex min-h-16 items-center rounded-2xl bg-oro px-10 text-xl font-semibold text-white active:bg-oro-oscuro"
+        className="mt-4 flex min-h-16 items-center rounded-2xl bg-oro-oscuro px-10 text-xl font-semibold text-white active:bg-cafe"
       >
         Volver al inicio
       </Link>

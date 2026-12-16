@@ -5,7 +5,7 @@
  * Solo: si una navegación falla por falta de internet, muestra
  * /sin-conexion.html en lugar de la página de error del navegador.
  */
-const CACHE = "gery-v1";
+const CACHE = "gery-v2";
 const PAGINA_SIN_CONEXION = "/sin-conexion.html";
 const PRECARGA = [PAGINA_SIN_CONEXION, "/iconos/icono-192.png"];
 

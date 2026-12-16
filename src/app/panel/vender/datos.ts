@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAlVolver } from "@/lib/al-volver";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
 import { todas } from "@/lib/supabase/todas";
 import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
@@ -67,6 +68,7 @@ export function useCatalogo() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void recargar();
   }, [recargar]);
+  useAlVolver(() => void recargar());
 
   const porCodigo = useMemo(() => new Map((productos ?? []).map((p) => [p.codigo, p])), [productos]);
   const porId = useMemo(() => new Map((productos ?? []).map((p) => [p.id, p])), [productos]);
@@ -74,19 +76,24 @@ export function useCatalogo() {
   return { productos, error, recargar, porCodigo, porId };
 }
 
-/** URLs firmadas (1 h) de las fotos privadas que se están mostrando. */
+const FOTO_VALE_SEG = 3600;
+const RENOVAR_FOTO_MS = 50 * 60_000;
+
+/** URLs firmadas (1 h) de las fotos privadas que se están mostrando; se renuevan antes de vencer. */
 export function useMiniaturas(rutas: (string | null)[]) {
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
-  const pedidas = useRef(new Set<string>());
-  const clave = rutas.filter(Boolean).join("|");
+  /** Cuándo se pidió cada una. */
+  const pedidas = useRef(new Map<string, number>());
+  const clave = [...new Set(rutas.filter(Boolean))].join("|");
 
-  useEffect(() => {
-    const faltan = clave.split("|").filter((r) => r && !pedidas.current.has(r));
+  const pedir = useCallback(() => {
+    const ahora = Date.now();
+    const faltan = clave.split("|").filter((r) => r && ahora - (pedidas.current.get(r) ?? 0) > RENOVAR_FOTO_MS);
     if (faltan.length === 0) return;
-    faltan.forEach((r) => pedidas.current.add(r));
+    faltan.forEach((r) => pedidas.current.set(r, ahora));
     supabaseNavegador()
       .storage.from("productos")
-      .createSignedUrls(faltan, 3600)
+      .createSignedUrls(faltan, FOTO_VALE_SEG)
       .then(({ data }) => {
         if (!data) {
           faltan.forEach((r) => pedidas.current.delete(r));
@@ -99,6 +106,13 @@ export function useMiniaturas(rutas: (string | null)[]) {
         });
       });
   }, [clave]);
+
+  useEffect(() => {
+    pedir();
+    const t = setInterval(pedir, 5 * 60_000);
+    return () => clearInterval(t);
+  }, [pedir]);
+  useAlVolver(pedir);
 
   return urls;
 }

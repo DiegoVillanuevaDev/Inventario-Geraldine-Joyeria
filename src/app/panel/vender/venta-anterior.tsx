@@ -64,7 +64,7 @@ export function VentaAnterior({
             <button
               type="button"
               onClick={() => alTerminar(true)}
-              className="min-h-16 rounded-2xl bg-oro px-4 text-xl font-semibold text-white active:bg-oro-oscuro"
+              className="min-h-16 rounded-2xl bg-oro-oscuro px-4 text-xl font-semibold text-white active:bg-cafe"
             >
               Sí, quitarlo del carrito
             </button>
@@ -83,7 +83,7 @@ export function VentaAnterior({
               type="button"
               onClick={() => alTerminar(false)}
               autoFocus
-              className="min-h-16 rounded-2xl bg-oro px-4 text-xl font-semibold text-white active:bg-oro-oscuro"
+              className="min-h-16 rounded-2xl bg-oro-oscuro px-4 text-xl font-semibold text-white active:bg-cafe"
             >
               Entendido
             </button>

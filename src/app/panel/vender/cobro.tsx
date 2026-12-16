@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, CreditCard, Landmark, MessageCircle, X } from "lucide-react";
+import { useCerrarConAtras } from "@/lib/capa";
 import { formatearDolares } from "@/lib/formato";
 import {
   billetesSugeridos,
@@ -16,6 +17,8 @@ import {
 import { enlaceWhatsApp, telefonoValido, textoRecibo, type DatosTienda, type ResumenVenta } from "@/lib/venta/recibo";
 
 export type DatosCobro = {
+  /** El total que se vio en pantalla: si la base calcula otro, no se cobra. */
+  total: number;
   metodo: MetodoPago;
   montoRecibido: number | null;
   descuento: Descuento;
@@ -23,7 +26,13 @@ export type DatosCobro = {
   nota: string;
 };
 
-export type ResultadoCobro = { ok: true; venta: ResumenVenta } | { ok: false; mensaje: string; sinConexion: boolean };
+export type ResultadoCobro =
+  | { ok: true; venta: ResumenVenta }
+  /** precioCambio: el carrito ya trae los precios nuevos; hay que ver el total y elegir otra vez cómo paga. */
+  | { ok: false; mensaje: string; sinConexion: boolean; precioCambio?: boolean };
+
+/** Código de error de cobrar_venta / cobrar_apartado cuando el total ya no es el que se vio. */
+export const PRECIO_CAMBIO = "GC001";
 
 const CANALES: { valor: Canal; texto: string }[] = [
   { valor: "local", texto: "En tienda" },
@@ -35,7 +44,7 @@ const CANALES: { valor: Canal; texto: string }[] = [
 ];
 
 type Estado =
-  | { fase: "elegir" }
+  | { fase: "elegir"; aviso?: string }
   | { fase: "procesando" }
   | { fase: "error"; mensaje: string; sinConexion: boolean; datos: DatosCobro }
   | { fase: "listo"; venta: ResumenVenta };
@@ -75,17 +84,23 @@ export function Cobro({
 
   async function pagar(metodo: MetodoPago, montoRecibido: number | null = null) {
     if (problemaDescuento) return;
-    const datos: DatosCobro = { metodo, montoRecibido, descuento, canal, nota };
-    setEstado({ fase: "procesando" });
-    const r = await cobrar(datos);
-    setEstado(r.ok ? { fase: "listo", venta: r.venta } : { fase: "error", mensaje: r.mensaje, sinConexion: r.sinConexion, datos });
+    await enviar({ total: t.total, metodo, montoRecibido, descuento, canal, nota });
   }
 
-  async function reintentar(datos: DatosCobro) {
+  async function enviar(datos: DatosCobro) {
     setEstado({ fase: "procesando" });
     const r = await cobrar(datos);
-    setEstado(r.ok ? { fase: "listo", venta: r.venta } : { fase: "error", mensaje: r.mensaje, sinConexion: r.sinConexion, datos });
+    if (r.ok) setEstado({ fase: "listo", venta: r.venta });
+    else if (r.precioCambio) {
+      setOtroMonto("");
+      setEstado({ fase: "elegir", aviso: r.mensaje });
+    } else setEstado({ fase: "error", mensaje: r.mensaje, sinConexion: r.sinConexion, datos });
   }
+
+  useCerrarConAtras(() => {
+    if (estado.fase === "listo") alNuevaVenta();
+    else if (estado.fase !== "procesando") alCerrar();
+  });
 
   if (estado.fase === "listo") {
     return (
@@ -109,6 +124,12 @@ export function Cobro({
         )}
       </div>
 
+      {estado.fase === "elegir" && estado.aviso && (
+        <p role="alert" className="flex gap-2 rounded-2xl bg-alerta-claro p-4 text-lg font-semibold text-alerta">
+          <AlertTriangle className="size-6 shrink-0" /> {estado.aviso}
+        </p>
+      )}
+
       {faltantes.length > 0 && (
         <p className="flex gap-2 rounded-2xl bg-alerta-claro p-3 text-alerta">
           <AlertTriangle className="size-6 shrink-0" />
@@ -131,7 +152,7 @@ export function Cobro({
           {estado.sinConexion && (
             <p>La venta no se pierde ni se duplica: toca Reintentar cuando vuelva el internet.</p>
           )}
-          <Boton onClick={() => reintentar(estado.datos)}>Reintentar</Boton>
+          <Boton onClick={() => void enviar(estado.datos)}>Reintentar</Boton>
         </div>
       )}
 
@@ -203,7 +224,7 @@ export function Cobro({
                           key={tipo}
                           type="button"
                           onClick={() => setTipoDescuento(tipo)}
-                          className={`min-h-14 px-5 text-xl ${tipoDescuento === tipo ? "bg-oro text-white" : "bg-white"}`}
+                          className={`min-h-14 px-5 text-xl ${tipoDescuento === tipo ? "bg-oro-oscuro text-white" : "bg-white"}`}
                         >
                           {tipo === "monto" ? "$" : "%"}
                         </button>
@@ -229,7 +250,7 @@ export function Cobro({
                         type="button"
                         onClick={() => setCanal(c.valor)}
                         className={`min-h-12 rounded-full border px-4 text-lg ${
-                          canal === c.valor ? "border-oro bg-oro text-white" : "border-borde bg-white"
+                          canal === c.valor ? "border-oro bg-oro-oscuro text-white" : "border-borde bg-white"
                         }`}
                       >
                         {c.texto}
@@ -314,7 +335,7 @@ function VentaLista({
         type="button"
         onClick={alNuevaVenta}
         autoFocus
-        className="flex min-h-20 items-center justify-center rounded-2xl bg-oro text-2xl font-semibold text-white active:bg-oro-oscuro"
+        className="flex min-h-20 items-center justify-center rounded-2xl bg-oro-oscuro text-2xl font-semibold text-white active:bg-cafe"
       >
         {textoTerminar}
       </button>

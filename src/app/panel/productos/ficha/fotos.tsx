@@ -188,7 +188,7 @@ export function FotosProducto({
               <button
                 type="button"
                 onClick={() => camara.current?.click()}
-                className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-oro px-2 font-semibold whitespace-nowrap text-white active:bg-oro-oscuro"
+                className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-oro-oscuro px-2 font-semibold whitespace-nowrap text-white active:bg-cafe"
               >
                 <Camera aria-hidden className="size-6 shrink-0" /> Tomar foto
               </button>

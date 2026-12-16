@@ -109,7 +109,7 @@ function Exportar() {
         supabaseNavegador()
           .from("ventas")
           .select(
-            "numero, fecha, subtotal, descuento_total, total, estado, origen, nota, motivo_anulacion, venta_items(codigo, nombre, cantidad, precio_unitario, costo_unitario, descuento, total_linea), venta_pagos(metodo, monto)",
+            "numero, fecha, subtotal, descuento_total, total, estado, origen, canal, nota, motivo_anulacion, venta_items(codigo, nombre, cantidad, precio_unitario, costo_unitario, descuento, total_linea), venta_pagos(metodo, monto)",
           )
           .gte("dia", desde)
           .lte("dia", hasta)
@@ -238,7 +238,7 @@ function Exportar() {
           type="button"
           onClick={() => void respaldo()}
           disabled={!!ocupado}
-          className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-oro px-6 text-xl font-semibold text-white active:bg-oro-oscuro disabled:opacity-50"
+          className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-oro-oscuro px-6 text-xl font-semibold text-white active:bg-cafe disabled:opacity-50"
         >
           <DatabaseBackup aria-hidden className="size-7" />
           {ocupado === "respaldo" ? "Creando respaldo…" : "Descargar respaldo completo ahora"}

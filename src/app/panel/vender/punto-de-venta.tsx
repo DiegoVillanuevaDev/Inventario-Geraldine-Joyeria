@@ -23,7 +23,7 @@ import {
 import { crearDetectorLector } from "@/lib/venta/lector-usb";
 import type { ResumenVenta } from "@/lib/venta/recibo";
 import { usePerfil } from "../sesion";
-import { Cobro, type DatosCobro, type ResultadoCobro } from "./cobro";
+import { Cobro, PRECIO_CAMBIO, type DatosCobro, type ResultadoCobro } from "./cobro";
 import { useCatalogo, useMiniaturas, useTienda } from "./datos";
 import { VentaAnterior } from "./venta-anterior";
 
@@ -58,6 +58,8 @@ function Pos() {
   const [consulta, setConsulta] = useState("");
   const [camara, setCamara] = useState(false);
   const [cobrando, setCobrando] = useState(false);
+  /** La hoja de cobro ya muestra "Venta registrada": escanear empieza la siguiente. */
+  const [vendida, setVendida] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const contador = useRef(0);
   /** Venta que quedó en duda y la base confirma que sí se guardó. */
@@ -162,7 +164,7 @@ function Pos() {
   );
 
   // Lector USB/Bluetooth: escribe muy rápido y termina con Enter.
-  const ocupado = cobrando || camara || anterior !== null;
+  const ocupado = (cobrando && !vendida) || camara || anterior !== null;
   useEffect(() => {
     if (ocupado) return;
     const detector = crearDetectorLector();
@@ -171,7 +173,7 @@ function Pos() {
       if (destino instanceof Element && destino.closest("input, textarea, select, [contenteditable=true]")) return;
       const leido = detector.tecla(e.key, e.timeStamp);
       if (leido || detector.enCurso()) e.preventDefault();
-      if (leido) agregarCodigo(leido);
+      if (leido && agregarCodigo(leido).ok) setCobrando(false);
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
@@ -208,8 +210,9 @@ function Pos() {
       cambiarPendiente({ id, firma });
 
       enviando.current = true;
-      const { data, error } = await supabase.rpc("registrar_venta", {
+      const { data, error } = await supabase.rpc("cobrar_venta", {
         p_venta_id: id,
+        p_total_esperado: datos.total,
         p_items: items,
         p_metodo_pago: datos.metodo,
         p_canal: datos.canal,
@@ -225,6 +228,10 @@ function Pos() {
         // 23505: otro envío de esta misma venta se guardó mientras tanto.
         if (quedoEnDuda(error) || error.code === "23505") return sinRespuesta;
         cambiarPendiente(null); // la base la rechazó: no quedó nada
+        if (error.code === PRECIO_CAMBIO) {
+          await recargar(); // el total en pantalla pasa a ser el nuevo
+          return { ok: false, mensaje: error.message, sinConexion: false, precioCambio: true };
+        }
         return { ok: false, mensaje: error.message || "No se pudo registrar la venta.", sinConexion: false };
       }
       reportarExito();
@@ -234,6 +241,7 @@ function Pos() {
         return { ok: false, mensaje: `La venta ${venta.folio} ya se había anulado. Toca Reintentar para registrarla de nuevo.`, sinConexion: false };
       }
       setCarrito([]);
+      setVendida(true);
       void recargar();
       return { ok: true, venta };
     },
@@ -248,6 +256,7 @@ function Pos() {
       if (r === "registrada") return;
     }
     intento.current = null; // cobro nuevo: no es un reintento del anterior
+    setVendida(false);
     setCobrando(true);
   }
 
@@ -307,7 +316,7 @@ function Pos() {
           <button
             type="button"
             onClick={() => setCamara(true)}
-            className="flex min-h-16 items-center gap-2 rounded-2xl bg-oro px-5 text-xl font-semibold text-white active:bg-oro-oscuro"
+            className="flex min-h-16 items-center gap-2 rounded-2xl bg-oro-oscuro px-5 text-xl font-semibold text-white active:bg-cafe"
           >
             <Camera className="size-7" /> <span className="hidden sm:inline">Escanear</span>
           </button>
@@ -399,7 +408,7 @@ function Pos() {
             type="button"
             disabled={carrito.length === 0 || revisando}
             onClick={() => void abrirCobro()}
-            className="flex min-h-20 w-full items-center justify-between rounded-2xl bg-oro px-6 text-2xl font-semibold text-white active:bg-oro-oscuro disabled:opacity-40"
+            className="flex min-h-20 w-full items-center justify-between rounded-2xl bg-oro-oscuro px-6 text-2xl font-semibold text-white active:bg-cafe disabled:opacity-40"
           >
             <span>{revisando ? "Un momento…" : "Cobrar"}</span>
             <span>{formatearDolares(t.total)}</span>
@@ -412,7 +421,7 @@ function Pos() {
           key={aviso.n}
           aria-live="assertive"
           className={[
-            "fixed inset-x-4 top-20 z-30 mx-auto flex max-w-xl items-center gap-3 rounded-2xl px-5 py-4 text-xl font-semibold text-white shadow-lg",
+            "fixed inset-x-4 top-20 z-50 mx-auto flex max-w-xl items-center gap-3 rounded-2xl px-5 py-4 text-xl font-semibold text-white shadow-lg",
             aviso.ok ? "bg-exito" : "bg-peligro",
           ].join(" ")}
         >

@@ -13,7 +13,7 @@ export function BotonApartar({ item }: { item: ItemBolsa }) {
       <button
         type="button"
         onClick={() => setAviso(agregar(item))}
-        className="flex h-14 items-center justify-center gap-2 rounded-full bg-oro text-lg font-semibold text-white hover:bg-oro-oscuro"
+        className="flex h-14 items-center justify-center gap-2 rounded-full bg-oro-oscuro text-lg font-semibold text-white hover:bg-cafe"
       >
         <ShoppingBag className="size-6" aria-hidden />
         Apartar

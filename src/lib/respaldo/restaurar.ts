@@ -60,6 +60,11 @@ ${contenido}
   for r in select distinct x.tabla from pg_temp.respaldo x loop
     execute format('delete from public.%I', r.tabla);
   end loop;
+  -- Tablas más nuevas que el respaldo: sus filas apuntarían a ventas que ya no están.
+  for r in select t.table_name as tabla from information_schema.tables t where t.table_schema = 'public' and t.table_type = 'BASE TABLE'
+      and not exists (select 1 from pg_temp.respaldo x where x.tabla = t.table_name) loop
+    execute format('delete from public.%I', r.tabla);
+  end loop;
   for r in select x.tabla, x.filas from pg_temp.respaldo x where jsonb_array_length(x.filas) > 0 order by x.id loop
     -- Las columnas calculadas no se insertan; las que falten en un respaldo
     -- viejo quedan con su valor por defecto.

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChevronLeft, Download, ImageOff, Plus, Printer, QrCode, Search, X } from "lucide-react";
-import { esErrorDeRed, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
-import { HOJAS, contar, planificar, type Formato, type ItemEtiqueta } from "@/lib/etiquetas/formatos";
+import { useAlVolver } from "@/lib/al-volver";
+import { esErrorDeRed, quedoEnDuda, reportarExito, reportarFalloDeRed } from "@/lib/conexion";
+import { HOJAS, LIMITES_TERMICA, contar, medidaTermica, planificar, type Formato, type ItemEtiqueta } from "@/lib/etiquetas/formatos";
 import { formatearDolares, hoySV } from "@/lib/formato";
 import type { ProductoFicha } from "@/lib/productos/formulario";
 import { supabaseNavegador } from "@/lib/supabase/cliente";
@@ -48,9 +49,10 @@ function Etiquetas() {
   const [filas, setFilas] = useState<Fila[]>([]);
   const [prefs, setPrefs] = useState<Preferencias>(PREFS_INICIALES);
   const [saltar, setSaltar] = useState("0");
+  const [saltarStands, setSaltarStands] = useState("0");
   const [busqueda, setBusqueda] = useState("");
   const [creando, setCreando] = useState(false);
-  const [pdf, setPdf] = useState<{ url: string; nombre: string; ids: string[]; etiquetas: number } | null>(null);
+  const [pdf, setPdf] = useState<{ url: string; nombre: string; pegadas: { producto_id: string; cantidad: number }[] } | null>(null);
   const [marcando, setMarcando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +87,8 @@ function Etiquetas() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- el setState ocurre al llegar la consulta
     void cargarPendientes();
   }, []);
+  // El contador de pendientes; la lista que ya se está armando no se toca.
+  useAlVolver(() => void cargarPendientes());
 
   const porId = useMemo(() => new Map((productos ?? []).map((p) => [p.id, p])), [productos]);
 
@@ -158,10 +162,11 @@ function Etiquetas() {
       planificar(items, {
         formato: prefs.formato,
         saltar: Number(saltar) || 0,
+        saltarStands: Number(saltarStands) || 0,
         termica: { anchoMm: prefs.anchoMm, altoMm: prefs.altoMm },
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- items se recalcula de filas
-    [filas, prefs, saltar],
+    [filas, prefs, saltar, saltarStands],
   );
   const total = contar(paginas);
 
@@ -186,9 +191,12 @@ function Etiquetas() {
       enlace.href = url;
       enlace.download = nombre;
       enlace.click();
-      // Solo los que tenían etiquetas pendientes se pueden marcar como impresos.
-      const ids = filas.filter((f) => Number(f.cantidad) > 0 && pendientes?.has(f.producto.id)).map((f) => f.producto.id);
-      setPdf({ url, nombre, ids, etiquetas: total.etiquetas });
+      // Se marcan las que se imprimieron, sin pasar de las que estaban pendientes.
+      const impresas = new Map(items.map((i) => [i.codigo, i.cantidad]));
+      const pegadas = filas
+        .map((f) => ({ producto_id: f.producto.id, cantidad: Math.min(impresas.get(f.producto.codigo) ?? 0, pendientes?.get(f.producto.id) ?? 0) }))
+        .filter((p) => p.cantidad > 0);
+      setPdf({ url, nombre, pegadas });
     } catch {
       setError("No se pudo crear el PDF.");
     } finally {
@@ -199,10 +207,15 @@ function Etiquetas() {
   async function marcarImpresas() {
     if (!pdf) return;
     setMarcando(true);
-    const { data, error } = await supabaseNavegador().rpc("marcar_etiquetas_impresas", { p_producto_ids: pdf.ids });
+    const { data, error } = await supabaseNavegador().rpc("marcar_etiquetas_pegadas", { p_items: pdf.pegadas });
     setMarcando(false);
     if (error) {
-      setError(mensajeError(error));
+      if (!quedoEnDuda(error)) return setError(mensajeError(error));
+      // Repetirlo marcaría otras tantas: mejor ver cómo quedó la lista.
+      reportarFalloDeRed();
+      setPdf(null);
+      setFilas([]);
+      setError("Se cortó el internet y no se sabe si se marcaron. Cuando vuelva, toca Pendientes y revisa cuántas quedan.");
       return;
     }
     setPdf(null);
@@ -212,6 +225,7 @@ function Etiquetas() {
   }
 
   const piezasPendientes = [...(pendientes?.values() ?? [])].reduce((s, n) => s + n, 0);
+  const piezasImpresas = (pdf?.pegadas ?? []).reduce((s, p) => s + p.cantidad, 0);
   const cargando = !productos || !pendientes;
 
   return (
@@ -331,8 +345,14 @@ function Etiquetas() {
               Ancho
               <input
                 inputMode="numeric"
-                value={prefs.anchoMm}
-                onChange={(e) => cambiarPrefs({ anchoMm: Math.max(20, Math.min(120, Number(e.target.value.replace(/\D/g, "")) || 20)) })}
+                // key: al corregir una medida fuera de rango se muestra la que quedó.
+                key={`ancho-${prefs.anchoMm}`}
+                defaultValue={prefs.anchoMm}
+                onBlur={(e) => {
+                  const anchoMm = medidaTermica(e.target.value, LIMITES_TERMICA.ancho, prefs.anchoMm);
+                  e.target.value = String(anchoMm);
+                  cambiarPrefs({ anchoMm });
+                }}
                 className="min-h-12 w-20 rounded-xl border border-borde bg-white px-3 text-center"
               />
               mm
@@ -341,8 +361,13 @@ function Etiquetas() {
               Alto
               <input
                 inputMode="numeric"
-                value={prefs.altoMm}
-                onChange={(e) => cambiarPrefs({ altoMm: Math.max(10, Math.min(120, Number(e.target.value.replace(/\D/g, "")) || 10)) })}
+                key={`alto-${prefs.altoMm}`}
+                defaultValue={prefs.altoMm}
+                onBlur={(e) => {
+                  const altoMm = medidaTermica(e.target.value, LIMITES_TERMICA.alto, prefs.altoMm);
+                  e.target.value = String(altoMm);
+                  cambiarPrefs({ altoMm });
+                }}
                 className="min-h-12 w-20 rounded-xl border border-borde bg-white px-3 text-center"
               />
               mm
@@ -354,6 +379,12 @@ function Etiquetas() {
             <span>¿La hoja ya está usada? Saltar</span>
             <Contador valor={saltar} alCambiar={setSaltar} />
             <span className="text-tinta-suave">etiquetas del inicio.</span>
+            {total.stands > 0 && (
+              <>
+                <span>Y en la hoja de stands, saltar</span>
+                <Contador valor={saltarStands} alCambiar={setSaltarStands} />
+              </>
+            )}
           </div>
         )}
 
@@ -371,7 +402,7 @@ function Etiquetas() {
           type="button"
           onClick={() => void crearPdf()}
           disabled={creando || total.etiquetas === 0}
-          className="flex min-h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-oro px-6 text-xl font-semibold text-white active:bg-oro-oscuro disabled:opacity-50"
+          className="flex min-h-16 flex-1 items-center justify-center gap-3 rounded-2xl bg-oro-oscuro px-6 text-xl font-semibold text-white active:bg-cafe disabled:opacity-50"
         >
           <Printer aria-hidden className="size-7" />
           {creando ? "Creando…" : total.etiquetas === 0 ? "Nada que imprimir" : `Crear PDF · ${total.etiquetas} ${total.etiquetas === 1 ? "etiqueta" : "etiquetas"}`}
@@ -392,9 +423,9 @@ function Etiquetas() {
           <a href={pdf.url} target="_blank" rel="noopener" className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-borde bg-white text-lg font-semibold active:bg-oro-claro">
             <Download aria-hidden className="size-6" /> Abrir el PDF otra vez
           </a>
-          {pdf.ids.length > 0 && (
+          {piezasImpresas > 0 && (
             <>
-              <p className="text-lg">¿Salieron bien? Márcalas para que ya no aparezcan como pendientes.</p>
+              <p className="text-lg">¿Salieron bien? Marca {piezasImpresas === 1 ? "la pieza que ya tiene" : `las ${piezasImpresas} piezas que ya tienen`} etiqueta para que no aparezcan como pendientes.</p>
               <button
                 type="button"
                 onClick={() => void marcarImpresas()}

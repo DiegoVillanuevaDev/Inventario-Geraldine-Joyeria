@@ -101,7 +101,7 @@ export function FormularioLogin() {
       <button
         type="submit"
         disabled={enviando}
-        className="mt-2 flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-oro text-2xl font-semibold text-white active:bg-oro-oscuro disabled:opacity-70"
+        className="mt-2 flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-oro-oscuro text-2xl font-semibold text-white active:bg-cafe disabled:opacity-70"
       >
         {enviando && <LoaderCircle aria-hidden className="size-7 animate-spin" />}
         {enviando ? "Entrando…" : "Entrar"}

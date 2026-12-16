@@ -90,7 +90,7 @@ function Lista({ esGestor }: { esGestor: boolean }) {
         {esGestor && (
           <Link
             href="/panel/productos/nuevo"
-            className="flex min-h-12 items-center gap-2 rounded-xl bg-oro px-4 text-lg font-semibold text-white active:bg-oro-oscuro"
+            className="flex min-h-12 items-center gap-2 rounded-xl bg-oro-oscuro px-4 text-lg font-semibold text-white active:bg-cafe"
           >
             <Plus className="size-5" /> Nuevo
           </Link>
@@ -228,7 +228,7 @@ function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => v
       onClick={onClick}
       aria-pressed={activo}
       className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 ${
-        activo ? "border-oro-oscuro bg-oro text-white" : "border-borde bg-superficie"
+        activo ? "border-oro-oscuro bg-oro-oscuro text-white" : "border-borde bg-superficie"
       }`}
     >
       {children}

@@ -61,7 +61,8 @@ una pantalla de "Sin conexión" con botón para reintentar.
 **Vender** → escanear la etiqueta (cámara o lector USB) o buscar por código o
 nombre → **Cobrar** → tocar el billete con que pagan, Transferencia o Tarjeta.
 Se puede mandar el recibo por WhatsApp. Si se va el internet, el carrito no se
-pierde y **Reintentar** no duplica la venta. Las ventas del día (y anularlas)
+pierde y **Reintentar** no duplica la venta. Si el precio cambió, avisa antes de
+cobrar. Las ventas del día (y anularlas)
 están en **Ventas de hoy**. Detalle en [docs/ARQUITECTURA.md §6](docs/ARQUITECTURA.md).
 
 ## Productos e inventario
@@ -85,7 +86,7 @@ puede compartir por WhatsApp. Detalle en [docs/ARQUITECTURA.md §9](docs/ARQUITE
 con QR, código, nombre y precio: las **pendientes** (lo que entró sin
 etiqueta), **todo el stock** (para la primera vez) o las que elijas. Hoja carta
 de 30, hoja mini de 80 o impresora térmica. Imprimir a **tamaño real (100 %)**;
-cuando salgan bien, "Sí, ya están pegadas" las quita de pendientes. Detalle en
+cuando salgan bien, "Sí, ya están pegadas" quita de pendientes las que se imprimieron. Detalle en
 [docs/ARQUITECTURA.md §10](docs/ARQUITECTURA.md).
 
 ## Catálogo en línea y apartados
@@ -109,7 +110,7 @@ la información. Publicada la app, se guarda solo un respaldo cada noche
 ## Cerrar la caja
 
 **Caja** muestra lo vendido en el día por método de pago. Para cuadrar: fondo
-inicial (opcional) y lo contado (total o por billete); dice si cuadra, sobra o
+inicial (opcional), los gastos o retiros del día y lo contado; dice si cuadra, sobra o
 falta. **Cerrar caja** lo guarda; si después hubo más ventas, se vuelve a
 cerrar y queda el historial. Detalle en [docs/ARQUITECTURA.md §7](docs/ARQUITECTURA.md).
 

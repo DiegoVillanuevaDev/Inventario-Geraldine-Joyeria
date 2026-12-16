@@ -125,6 +125,7 @@ export type VentaExportar = {
   total: number | string;
   estado: string;
   origen: string;
+  canal: string;
   nota: string | null;
   motivo_anulacion: string | null;
   venta_items: {
@@ -140,13 +141,24 @@ export type VentaExportar = {
 };
 
 const nombreEstado = (v: VentaExportar) => (v.estado === "anulada" ? "Anulada" : "Completada");
-const nombreOrigen = (v: VentaExportar) => (v.origen === "importacion" ? "Importada" : "Tienda");
+const ORIGENES: Record<string, string> = { importacion: "Importada", apartado: "Apartado web" };
+const nombreOrigen = (v: VentaExportar) => ORIGENES[v.origen] ?? "Punto de venta";
+const CANALES: Record<string, string> = {
+  local: "En tienda",
+  whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  facebook: "Facebook",
+  tiktok: "TikTok",
+  web: "Web",
+  otro: "Otro",
+};
+const nombreCanal = (v: VentaExportar) => CANALES[v.canal] ?? v.canal;
 
 /** Dos hojas: una fila por venta y una fila por producto vendido. */
 export function hojasVentas(ventas: VentaExportar[]): Hoja[] {
   const porVenta: Hoja = {
     nombre: "Ventas",
-    anchos: [8, 17, 11, 10, 10, 10, 9, 28, 11, 10, 30],
+    anchos: [8, 17, 11, 10, 10, 10, 9, 28, 11, 14, 11, 30],
     filas: ventas.map((v) => ({
       "Venta #": v.numero,
       Fecha: fechaExcel(v.fecha),
@@ -158,13 +170,14 @@ export function hojasVentas(ventas: VentaExportar[]): Hoja[] {
       "Pago": v.venta_pagos.map((p) => `${NOMBRE_METODO[p.metodo] ?? p.metodo} ${dinero(p.monto)?.toFixed(2)}`).join(" + "),
       Estado: nombreEstado(v),
       Origen: nombreOrigen(v),
+      Canal: nombreCanal(v),
       Nota: [v.nota, v.motivo_anulacion ? `Anulada: ${v.motivo_anulacion}` : null].filter(Boolean).join(" · ") || null,
     })),
   };
 
   const detalle: Hoja = {
     nombre: "Productos vendidos",
-    anchos: [8, 17, 12, 40, 9, 10, 10, 10, 10, 10, 11, 10],
+    anchos: [8, 17, 12, 40, 9, 10, 10, 10, 10, 10, 11, 14, 11],
     filas: ventas.flatMap((v) =>
       v.venta_items.map((i) => {
         const costo = dinero(i.costo_unitario);
@@ -182,6 +195,7 @@ export function hojasVentas(ventas: VentaExportar[]): Hoja[] {
           Ganancia: costo === null ? null : dinero(total - costo * i.cantidad),
           Estado: nombreEstado(v),
           Origen: nombreOrigen(v),
+          Canal: nombreCanal(v),
         };
       }),
     ),

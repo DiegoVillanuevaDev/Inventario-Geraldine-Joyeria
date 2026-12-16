@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Playfair_Display } from "next/font/google";
-import { AvisoConexion } from "@/components/aviso-conexion";
 import { RegistrarServiceWorker } from "@/components/registrar-sw";
 import "./globals.css";
 
@@ -36,7 +35,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={`${geistSans.variable} ${marca.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <AvisoConexion />
         {children}
         <RegistrarServiceWorker />
       </body>
